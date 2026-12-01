@@ -24,6 +24,8 @@ const ROOMS = [
 ];
 const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
+const IOS = Files.isIOS(navigator), DESKTOP = !IOS && !/Android/i.test(navigator.userAgent);
+const HEIC_HELP = ' На iPhone: Настройки → Камера → Форматы → «Наиболее совместимый».';
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
@@ -98,7 +100,7 @@ async function preview() {
   try { r = await Foto.job({ kind: 'preview', ...source(it), side: PREVIEW_SIDE, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) }); }
   catch (e) {
     failed.add(it.key); syncRun();
-    if (my === pv) { showPhoto(false); $('angleInfo').textContent = 'Не открылось. HEIC сохраните как JPG.'; }
+    if (my === pv) { showPhoto(false); $('angleInfo').textContent = 'Это фото не открылось.'; }
     return;
   }
   tilt.set(it.key, r.auto);
@@ -138,18 +140,38 @@ function stripButton(it) {
   io.observe(b);
   return b;
 }
-function addFiles(list) {
+/* HEIC с iPhone: если браузер не открывает его сам, фото становится JPG. Ключ остаётся от исходного файла. */
+async function openable(fresh, cancelled) {
+  const total = fresh.filter(i => Files.isHeic(i.file)).length;
+  let ready = [], n = 0, bad = 0;
+  for (const it of fresh) {
+    if (cancelled()) break;
+    if (!Files.isHeic(it.file)) { ready = [...ready, it]; continue; }
+    say(`Открываю фото с iPhone (HEIC): ${++n} из ${total}…`);
+    try { ready = [...ready, { ...it, file: await Files.readable(it.file) }]; } catch (e) { bad++; }
+  }
+  return { ready, bad };
+}
+async function addNow(list) {
   const have = new Set(items.map(i => i.key));
-  const fresh = list.filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
+  const fresh = list.filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|hei[cf])$/i.test(f.name))
     .map(file => ({ file, key: `${file.name}|${file.size}|${file.lastModified}` })).filter(i => !have.has(i.key) && have.add(i.key));
   if (!fresh.length) { if (list.length) say('Эти фото уже добавлены или это не картинки.'); return; }
+  const my = epoch, { ready, bad } = await openable(fresh, () => my !== epoch);
+  if (my !== epoch) return; /* пока шла конвертация, нажали «Очистить» */
+  const note = bad ? `Не открылись: ${bad}.${HEIC_HELP}` : '';
+  if (!ready.length) { say(note); return; }
   const first = items.length;
-  items = [...items, ...fresh];
-  $('strip').append(...fresh.map(stripButton));
-  say(''); goTo(first);
+  items = [...items, ...ready];
+  $('strip').append(...ready.map(stripButton));
+  if (busy) return; /* идёт обработка: не трогаем её статус и текущее фото */
+  say(note); goTo(first);
 }
+/* пачки добавляются по очереди: конвертация HEIC идёт несколько секунд */
+let adding = Promise.resolve(), epoch = 0;
+function addFiles(list) { adding = adding.then(() => addNow(list)).catch(() => say('Не удалось добавить фото.')); }
 async function clearAll() {
-  Foto.dropThumbs(); pv++; io.disconnect();
+  Foto.dropThumbs(); pv++; epoch++; io.disconnect();
   results.forEach(r => URL.revokeObjectURL(r.url));
   items = []; cur = 0; results = new Map(); tilt.clear(); failed.clear(); cleaned.clear(); META = {}; store('foto-meta', META);
   $('strip').replaceChildren(); $('info').textContent = $('angleInfo').textContent = ''; say('');
@@ -229,7 +251,20 @@ let dl;
 async function getDl() { if (dl !== undefined) return dl; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } return dl; }
 setTimeout(getDl, 50);
 const DL_ERR = { declined: 'Скачивание отменено.', host_unavailable: 'Приложение не умеет сохранять файлы. Откройте страницу в Chrome.', rate_limited: 'Подождите пару секунд и нажмите ещё раз.', too_large: 'Файл слишком большой: уменьшите размер или качество.' };
-async function saveFile(name, data) {
+/* На iPhone обычное скачивание кладёт файлы в «Файлы», а «Поделиться» сохраняет их в «Фото».
+   Вызывается сразу по нажатию, без await перед этим: иначе Safari не откроет меню. true: скачивать не нужно. */
+let blockedInRow = 0;
+async function shareToPhotos(list) {
+  if (!IOS || window.claude) return false;
+  const res = await Files.share(navigator, list.map(r => new File([r.blob], r.out, { type: 'image/jpeg' })));
+  blockedInRow = res === 'blocked' ? blockedInRow + 1 : 0;
+  /* второй отказ подряд: меню здесь не откроется, скачиваем по-старому */
+  if (res === 'unsupported' || res === 'failed' || blockedInRow > 1) return false;
+  say(res === 'shared' ? `Готово: ${list.length} фото.` : res === 'blocked' ? 'Нажмите ещё раз, чтобы сохранить.' : 'Не сохранено. В меню нужно выбрать «Сохранить изображение».');
+  return true;
+}
+async function saveFile(name, data, viaShare = true) {
+  if (viaShare && await shareToPhotos([{ out: name, blob: data }])) return;
   const d = await getDl();
   if (d) {
     try { await d.save({ filename: name, data }); say('Сохранено: ' + name); } catch (e) { say(DL_ERR[e && e.code] || `Не получилось сохранить (${e && e.code || 'ошибка'}).`); }
@@ -244,8 +279,9 @@ async function saveMany(list, before = '') {
   if (downloading || !list.length) return;
   downloading = true; $('dlAll').disabled = true;
   try {
+    if (await shareToPhotos(list)) return;
     for (const [i, r] of list.entries()) {
-      await saveFile(r.out, r.blob);
+      await saveFile(r.out, r.blob, false);
       say(`Скачиваю ${i + 1} из ${list.length}…`);
       if (i + 1 < list.length) await new Promise(ok => setTimeout(ok, DL_PAUSE));
     }
@@ -341,6 +377,8 @@ $('clear').addEventListener('click', () => {
   $('clear').textContent = 'Точно удалить?'; armedTimer = setTimeout(disarm, CONFIRM_MS);
 });
 
+/* на iPhone оставляем image/*: система сама отдаёт JPG вместо HEIC; на Android расширения ломают выбор из галереи */
+if (DESKTOP) $('pickInput').accept = 'image/*,.heic,.heif';
 syncSettings(); syncPhoto(); setPrompt();
 Foto.db.sources().then(l => { (l || []).forEach(c => { if (!cleaned.has(c.key)) cleaned.set(c.key, c); }); if (items.length) { syncPhoto(); preview(); } }, () => { /* нет хранилища */ });
 Foto.db.all().then(list => {
