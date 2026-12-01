@@ -18,11 +18,11 @@ const ROOMS = [
   ['kueche', 'Кухня', 'Kueche', 'dishes, food, bottles, kitchen towels, sponges, dish soap, magnets and notes on the fridge, small clutter on the counters'],
   ['schlaf', 'Спальня', 'Schlafzimmer', 'clothes, bags, shoes, cables and chargers, papers, personal photos, laundry and small clutter'],
   ['zimmer', 'Другая комната', 'Zimmer', 'clothes, bags, cables and chargers, papers, personal photos, toys and small clutter'],
-  ['bad', 'Ванная / туалет', 'Bad', 'toiletries, soap, shampoo and shower gel bottles, toothbrushes, sponges, razors, towels, bath mats, laundry, items on the window sill, sink and bathtub edge'],
+  ['bad', 'Ванная / туалет', 'Bad', 'toiletries, soap, shampoo and shower gel bottles, toothbrushes, sponges, razors, towels, bathrobes, laundry, small trash bins, items on the window sill, sink and bathtub edge'],
   ['flur', 'Коридор', 'Flur', 'shoes, jackets on hooks, bags, umbrellas, keys, mail and small clutter'],
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
-const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, bath mats, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
+const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
@@ -291,7 +291,7 @@ function showResults() {
 /* ---------- ChatGPT ---------- */
 const mkPrompt = room => `Edit this ONE attached photo for an honest real estate listing (Exposé). Make exactly one result image. Same aspect ratio, camera viewpoint and crop, highest resolution.
 REMOVE only loose personal belongings: ${roomOf(room)[3] || ANY_CLUTTER}. Remove them from mirror reflections too. Rebuild the plain surface behind them.
-KEEP EXACTLY: room size and proportions, tiles and joints, walls, floor, sink, taps, toilet, bathtub, glass, mirrors, radiators, wall sockets and switches (same number, position and shape; only unplug chargers), hooks, rails, doors, handles, windows and the view outside, lamps, furniture, rugs. If unsure whether an item is fixed, keep it.
+KEEP EXACTLY: room size and proportions, tiles and joints, walls, floor, sink, taps, toilet, bathtub, glass, mirrors, radiators, wall sockets and switches (same number, position and shape; only unplug chargers), hooks (remove only what hangs on them), rails, the toilet paper holder with its roll, doors, handles, windows and the view outside, ceiling and floor lamps, furniture, desks, chairs, pictures, carpets, rugs and bath mats. If unsure whether an item is fixed, keep it.
 NEVER add, move or replace anything. Never repair or hide damage. Natural brightness, real textures, not overly white or glossy.`;
 let promptEdited = false;
 function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
