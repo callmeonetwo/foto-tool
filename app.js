@@ -250,7 +250,7 @@ async function saveMany(list, before = '') {
       say(`Скачиваю ${i + 1} из ${list.length}…`);
       if (i + 1 < list.length) await new Promise(ok => setTimeout(ok, DL_PAUSE));
     }
-    say(`${before} Скачано: ${list.length}.${list.length > 1 ? ' Chrome спросит про несколько файлов: «Разрешить».' : ''}`.trim());
+    say(`${before} Скачано: ${list.length}.${list.length > 1 ? ' Если браузер спросит про несколько файлов, нажмите «Разрешить».' : ''}`.trim());
   } finally { downloading = false; $('dlAll').disabled = false; }
 }
 /* вне артефакта готовые фото скачиваются сами; в артефакте каждый файл надо подтверждать, поэтому там только кнопка */
@@ -282,6 +282,8 @@ function showResults() {
   $('results').style.display = list.length ? 'block' : 'none';
   $('sumRes').textContent = `${list.length} шт.`;
   $('staleNote').hidden = !stale; $('staleNote').textContent = `Изменены после обработки: ${stale}. Нажмите «Обработать» ещё раз.`;
+  const old = list.filter(r => !items.some(x => x.key === r.key)).length;
+  $('oldNote').hidden = !old; $('oldNote').textContent = `С прошлого раза здесь осталось фото: ${old}. Новая квартира? Нажмите «Очистить» вверху, иначе старые скачаются вместе с новыми.`;
   $('dlAll').textContent = `Скачать все фото (${list.length})`;
   $('thumbs').replaceChildren(...list.map(resultFigure));
 }
@@ -293,9 +295,17 @@ KEEP EXACTLY: room size and proportions, tiles and joints, walls, floor, sink, t
 NEVER add, move or replace anything. Never repair or hide damage. Natural brightness, real textures, not overly white or glossy.`;
 let promptEdited = false;
 function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
+const COPIED = 'Текст скопирован. В новом чате ChatGPT прикрепите ОДНО фото и вставьте текст.';
 async function copyPrompt(text) {
-  try { await navigator.clipboard.writeText(text); say('Текст скопирован. В новом чате ChatGPT прикрепите ОДНО фото и вставьте текст.'); }
-  catch (e) { $('dGpt').open = true; $('gptPrompt').value = text; $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); }
+  try { await navigator.clipboard.writeText(text); say(COPIED); }
+  catch (e) {
+    /* запасной путь: старый Safari и страницы без доступа к буферу */
+    const was = $('dGpt').open, kept = $('gptPrompt').value;
+    $('dGpt').open = true; $('gptPrompt').value = text; $('gptPrompt').select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    if (!ok) { say('Не скопировалось: текст выделен, скопируйте вручную.'); return; }
+    $('gptPrompt').value = kept; $('dGpt').open = was; say(COPIED);
+  }
 }
 
 /* ---------- События ---------- */
