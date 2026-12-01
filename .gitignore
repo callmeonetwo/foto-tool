@@ -1,3 +1,7 @@
 proba/
 CLAUDE.md
 .claude/
+server/.dev.vars
+server/.wrangler/
+node_modules/
+server/.kod

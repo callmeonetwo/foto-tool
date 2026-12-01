@@ -30,7 +30,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище недоступно: работаем без запоминания */ } };
 const say = t => { $('status').textContent = t; };
 
-let S = { ...PRESETS.std, straighten: true, force: 80, size: 2560, q: .9, preset: 'std', ...load('foto-s2', {}) };
+let S = { ...PRESETS.std, straighten: true, force: 100, size: 2560, q: .9, preset: 'std', ...load('foto-s3', {}) };
 let META = load('foto-meta', {});
 let items = [], cur = 0, results = new Map(), busy = false, stopAsked = false;
 const tilt = new Map(), failed = new Set(), cleaned = new Map();
@@ -53,7 +53,7 @@ function syncSettings() {
   $('straighten').checked = S.straighten; $('force').value = S.force; $('v-force').textContent = S.force + '%'; $('size').value = String(S.size); $('q').value = String(S.q);
   document.querySelectorAll('#presets .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === S.preset)));
 }
-function change(patch) { S = { ...S, ...patch }; store('foto-s2', S); syncSettings(); syncRun(); schedule(); }
+function change(patch) { S = { ...S, ...patch }; store('foto-s3', S); syncSettings(); syncRun(); schedule(); }
 
 /* ---------- Текущее фото ---------- */
 const curItem = () => items[cur];

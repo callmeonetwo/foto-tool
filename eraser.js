@@ -6,6 +6,28 @@ const Eraser = (() => {
   let worker = null, ready = null, waiting = null;
   let st = null; // состояние открытого редактора
 
+  /* ---------- Сервер ИИ ---------- */
+  const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const AI_URL = LOCAL ? 'http://127.0.0.1:8787/' : 'https://foto.mira-foto.workers.dev/', AI_TIMEOUT = 60000, AI_JPEG = .95, SEEDS = [4, 2, 3, 33, 21, 7, 11, 5];
+  const AI_ITEMS = [['flaschen', 'Флаконы, мыло'], ['kabel', 'Шнуры'], ['textil', 'Полотенца, одежда'], ['matte', 'Коврик'], ['schwamm', 'Мочалки'], ['kueche', 'Посуда, кухня'], ['klein', 'Бумаги, мелочи']];
+  const AI_ERR = { code: 'Код не подошёл. Проверьте его и нажмите ещё раз.', quota: 'Бесплатный лимит на сегодня кончился. Завтра снова заработает, пока есть «Стереть на телефоне».', rate: 'Слишком часто. Подождите минуту.', net: 'Нет связи с сервером. Проверьте интернет.', model: 'ИИ сейчас не отвечает. Попробуйте ещё раз.' };
+  const chosen = new Set();
+  let code = '';
+  try { code = localStorage.getItem('foto-kod') || ''; } catch (e) { /* хранилище недоступно */ }
+  function setCode(v) { code = v.trim(); try { localStorage.setItem('foto-kod', code); } catch (e) { /* хранилище недоступно */ } }
+  const fromLink = /^#kod=([\w-]{6,64})$/.exec(location.hash);
+  if (fromLink) { setCode(fromLink[1]); history.replaceState(null, '', location.pathname + location.search); }
+  async function askAI(jpeg, size, items, seed) {
+    const form = new FormData();
+    form.append('image', jpeg, 'in.jpg');
+    for (const [k, v] of Object.entries({ width: size.w, height: size.h, items: items.join(','), seed })) form.append(k, String(v));
+    let r;
+    try { r = await fetch(AI_URL, { method: 'POST', headers: { 'x-code': code }, body: form, signal: AbortSignal.timeout(AI_TIMEOUT) }); } catch (e) { throw new Error('net'); }
+    if (r.ok) return createImageBitmap(await r.blob()).catch(() => { throw new Error('model'); });
+    const j = await r.json().catch(() => ({}));
+    throw new Error(AI_ERR[j.error] ? j.error : 'model');
+  }
+
   /* ---------- Модель ---------- */
   async function fetchParts(onProgress) {
     const urls = [WASM, ...PARTS], out = [];
@@ -99,6 +121,8 @@ const Eraser = (() => {
     $('erGo').disabled = st.busy || !st.strokes.length;
     $('erSave').disabled = st.busy || !st.undo.length;
     $('erClose').disabled = st.busy;
+    $('aiGo').disabled = st.busy || !st.strokes.length; $('aiAgain').disabled = st.busy; $('aiAgain').hidden = !st.last || !!st.strokes.length;
+    for (const b of $('aiItems').children) b.disabled = st.busy;
   }
   const at = e => { const r = $('erView').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const toPhoto = ([x, y]) => [(x - st.tx) / st.k, (y - st.ty) / st.k];
@@ -146,16 +170,58 @@ const Eraser = (() => {
         ctx.putImageData(new ImageData(r.rgba, c.w, c.h), c.x, c.y);
         patches.unshift({ x: c.x, y: c.y, before });
       }
-      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = [];
+      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = []; s.last = null;
       msg('Проверьте место. Осталось пятно: закрасьте его ещё раз.');
     } catch (e) {
       msg(location.protocol === 'file:' ? 'Ластик работает только по ссылке, не из файла.' : 'Ластик не запустился: ' + (e && e.message || e));
     }
     s.busy = false; if (st === s) { syncButtons(); redraw(); }
   }
+  const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  async function cleanGroup(ctx, g, W, H, items) {
+    const c = Patch.cropFor(g.box, W, H), size = Patch.modelSize(c.w, c.h), small = canvas(size.w, size.h), x = small.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high'; x.drawImage(ctx.canvas, c.x, c.y, c.w, c.h, 0, 0, size.w, size.h);
+    const jpeg = await new Promise(r => small.toBlob(r, 'image/jpeg', AI_JPEG));
+    if (!jpeg) throw new Error('model');
+    const bmp = await askAI(jpeg, size, items, SEEDS[st.tries % SEEDS.length]);
+    x.drawImage(bmp, 0, 0, size.w, size.h); bmp.close();
+    const gen = x.getImageData(0, 0, size.w, size.h).data, before = ctx.getImageData(c.x, c.y, c.w, c.h), mask = maskOf(g.strokes, c).map(v => 255 - v);
+    ctx.putImageData(new ImageData(Patch.apply(before.data, c.w, c.h, gen, size.w, size.h, mask), c.w, c.h), c.x, c.y);
+    return { x: c.x, y: c.y, before };
+  }
+  const restore = (s, patches) => patches.forEach(q => s.img.getContext('2d').putImageData(q.before, q.x, q.y));
+  function readyForAI() {
+    if ($('aiCode').value) setCode($('aiCode').value);
+    if (!chosen.size) { msg('Отметьте, что вы закрасили: флаконы, шнуры…'); return false; }
+    if (!code) { $('aiCodeRow').hidden = false; $('aiCode').focus(); msg('Введите код доступа.'); return false; }
+    return true;
+  }
+  async function cleanAI(strokes) {
+    if (!readyForAI()) return;
+    const s = st, groups = cluster(strokes), ctx = s.img.getContext('2d', { willReadFrequently: true }), patches = [];
+    s.busy = true; s.strokes = strokes; syncButtons();
+    try {
+      for (const [i, g] of groups.entries()) {
+        msg(`ИИ убирает ${i + 1} из ${groups.length}, около 5 секунд…`);
+        patches.unshift(await cleanGroup(ctx, g, s.img.width, s.img.height, [...chosen]));
+      }
+      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = []; s.last = strokes;
+      $('aiCodeRow').hidden = true; $('aiCode').value = '';
+      msg('Проверьте: не изменились ли розетка, кран, плитка. Плохо: «Другой вариант» или «Отменить».');
+    } catch (e) {
+      restore(s, patches); s.last = null;
+      if (e.message === 'code') $('aiCodeRow').hidden = false;
+      msg(AI_ERR[e.message] || AI_ERR.model);
+    }
+    s.busy = false; syncButtons(); redraw();
+  }
+  function cleanAgain() {
+    if (!readyForAI()) return;
+    const strokes = st.last; restore(st, st.undo.pop()); st.last = null; st.tries++; cleanAI(strokes);
+  }
   function undo() {
     if (st.strokes.length) st.strokes.pop();
-    else { const p = st.undo.pop(); if (p) p.forEach(q => st.img.getContext('2d').putImageData(q.before, q.x, q.y)); }
+    else { const p = st.undo.pop(); st.last = null; if (p) restore(st, p); }
     syncButtons(); redraw();
   }
   function close(result) {
@@ -175,18 +241,25 @@ const Eraser = (() => {
     const img = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
     const x = img.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, img.width, img.height); bmp.close();
     return new Promise(done => {
-      st = { img, strokes: [], undo: [], live: null, ptr: new Map(), pinch: null, busy: false, done };
+      st = { img, strokes: [], undo: [], live: null, ptr: new Map(), pinch: null, busy: false, last: null, tries: 0, done };
       $('eraserView').hidden = false; document.body.style.overflow = 'hidden';
-      msg('Закрасьте вещь целиком, вместе с тенью. Двумя пальцами: приблизить.');
+      chosen.clear(); syncItems(); $('aiCodeRow').hidden = !!code;
+      msg('Закрасьте вещь целиком, вместе с тенью, и отметьте, что это. Двумя пальцами: приблизить. «Убрать с ИИ» отправит этот кусок на сервер Cloudflare.');
       fit(); syncButtons(); redraw();
     });
   }
+  function syncItems() { [...$('aiItems').children].forEach(b => b.setAttribute('aria-pressed', String(chosen.has(b.dataset.id)))); }
+  $('aiItems').append(...AI_ITEMS.map(([id, name]) => {
+    const b = Object.assign(document.createElement('button'), { className: 'btn ghost small', textContent: name });
+    b.dataset.id = id; b.addEventListener('click', () => { if (!chosen.delete(id)) chosen.add(id); syncItems(); });
+    return b;
+  }));
   const v = $('erView');
   v.addEventListener('pointerdown', down); v.addEventListener('pointermove', move);
   v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
   v.addEventListener('wheel', e => { if (!st) return; e.preventDefault(); zoomAt(...at(e), e.deltaY < 0 ? 1.15 : 1 / 1.15); redraw(); }, { passive: false });
   addEventListener('resize', () => { if (st) { fit(); redraw(); } });
-  $('erGo').addEventListener('click', erase); $('erUndo').addEventListener('click', undo);
+  $('erGo').addEventListener('click', erase); $('aiGo').addEventListener('click', () => cleanAI(st.strokes)); $('aiAgain').addEventListener('click', cleanAgain); $('erUndo').addEventListener('click', undo);
   $('erSave').addEventListener('click', save); $('erClose').addEventListener('click', () => close(null));
   return { open, cluster, cropFor };
 })();

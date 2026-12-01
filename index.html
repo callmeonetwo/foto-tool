@@ -90,6 +90,8 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
 .erhead{display:flex;gap:8px;padding:8px 12px}.erhead #erSave{margin-left:auto}
 #erView{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair;background:var(--panel)}
 .erfoot{padding:8px 12px}.erctl{display:flex;gap:12px;align-items:center}.erctl label,.erctl .btn{flex:none}.erctl input{flex:1}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}.chips button{flex:none}
+#aiCode{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
 @media(min-width:900px){.stage{height:min(52vh,520px)}}
 @media(prefers-reduced-motion:reduce){.prog i,summary::after{transition:none}}
 </style>
@@ -136,7 +138,7 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
         <button class="btn ghost small" id="cover" aria-pressed="false">Титульное</button>
       </div>
       <div class="btns" style="margin:0 0 10px">
-        <button class="btn sun small" id="erOpen">Убрать вещи ластиком</button>
+        <button class="btn sun small" id="erOpen">Убрать вещи</button>
         <button class="btn ghost small" id="erReset" hidden>Вернуть оригинал</button>
       </div>
       <label class="note" for="p-room" style="display:block;margin:0 0 4px">Комната (порядок и имя файла)</label>
@@ -174,7 +176,7 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
       </div>
       <div id="sliders"></div>
       <label class="check"><input type="checkbox" id="straighten" checked> Выравнивать наклон и стены автоматически</label>
-      <div class="row"><label for="force">Сила выравнивания стен <span>(меньше = больше комнаты в кадре)</span></label><input type="range" id="force" min="0" max="100" step="5" value="80"><output class="val" id="v-force"></output></div>
+      <div class="row"><label for="force">Сила выравнивания стен <span>(меньше = больше комнаты в кадре)</span></label><input type="range" id="force" min="0" max="100" step="5" value="100"><output class="val" id="v-force"></output></div>
       <p class="note">Программа ищет углы, двери и окна и ставит их вертикально. Что исправлено, написано под фото. Выжженное добела окно вернуть нельзя: деталей в файле уже нет.</p>
     </div>
   </details>
@@ -192,8 +194,8 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
   <details id="dHelp">
     <summary>Как пользоваться</summary>
     <div class="body">
-      <p class="note"><b>Быстро:</b> «Добавить фото» → отметьте хоть 200 → «Обработать и скачать». Стены, свет и цвет исправятся сами, архивы по 40 фото скачаются сами.</p><p class="note"><b>Для экспозе:</b> листайте миниатюры, отмечайте 15–25 лучших кнопкой «В экспозе» и выбирайте комнату. Тогда обработаются только они, с именами 01_Wohnzimmer_1.jpg. Кривой кадр поправьте ползунками, мелкие вещи сотрите ластиком.</p>
-      <p class="note">Если ничего не отмечено, обрабатываются все. Готовые фото хранятся в браузере: если вкладка закроется, они не пропадут. Фото никуда не отправляются, координаты GPS в готовые файлы не попадают. Мелочи убирайте ластиком, сложное через ChatGPT. Если кнопка «Добавить фото» не открывает галерею, откройте страницу в Chrome.</p>
+      <p class="note"><b>Быстро:</b> «Добавить фото» → отметьте хоть 200 → «Обработать и скачать». Стены, свет и цвет исправятся сами, архивы по 40 фото скачаются сами.</p><p class="note"><b>Для экспозе:</b> листайте миниатюры, отмечайте 15–25 лучших кнопкой «В экспозе» и выбирайте комнату. Тогда обработаются только они, с именами 01_Wohnzimmer_1.jpg. Кривой кадр поправьте ползунками, вещи уберите кнопкой «Убрать вещи»: закрасьте, отметьте, что это, и нажмите «Убрать с ИИ». Проверьте глазами; не понравилось: «Другой вариант» или «Отменить». Коврики лучше убрать до съёмки: пол под ними ИИ придумывает.</p>
+      <p class="note">Если ничего не отмечено, обрабатываются все. Готовые фото хранятся в браузере: если вкладка закроется, они не пропадут. Фото остаются на телефоне, координаты GPS в готовые файлы не попадают. Исключение: кнопка «Убрать с ИИ» отправляет кусок фото вокруг закрашенного места на сервер Cloudflare, там он не сохраняется. Если кнопка «Добавить фото» не открывает галерею, откройте страницу в Chrome.</p>
     </div>
   </details>
 
@@ -210,7 +212,10 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
   <canvas id="erView"></canvas>
   <div class="erfoot">
     <div class="status" id="erMsg" aria-live="polite"></div>
-    <div class="erctl"><label for="erBrush">Кисть</label><input type="range" id="erBrush" min="10" max="90" value="34"><button class="btn sun small" id="erGo">Стереть</button></div>
+    <div class="chips" id="aiItems" role="group" aria-label="Что убрать"></div>
+    <div class="erctl" id="aiCodeRow" hidden><label for="aiCode">Код</label><input type="password" id="aiCode" autocomplete="off" placeholder="код доступа"></div>
+    <div class="erctl"><label for="erBrush">Кисть</label><input type="range" id="erBrush" min="10" max="90" value="34"></div>
+    <div class="btns"><button class="btn sun small" id="aiGo">Убрать с ИИ</button><button class="btn ghost small" id="aiAgain" hidden>Другой вариант</button><button class="btn ghost small" id="erGo">Стереть на телефоне</button></div>
   </div>
 </section>
 <div class="bar">
@@ -698,6 +703,164 @@ const Foto = (() => {
   return { job, dropThumbs, db };
 })();
 </script>
+<script id="patch">
+/* Вклейка ответа модели: совмещение, подгонка света, только закрашенные пиксели.
+   Чистые функции над RGBA. Вставляется в index.html командой: node build.mjs */
+const Patch = (() => {
+  const MIN_CROP = 256, CONTEXT = .8, MAX_SIDE = 1024, MIN_SIDE = 256, STEP = 16;
+  const GRID = 512, BLOCK = 40, STRIDE = 32, SEARCH = 7, MIN_TEXTURE = 60, MIN_BLOCKS = 6;
+  const FIELD = 128, MAX_DIFF = 60, OUTLIER = 28;
+
+  /** Кусок фото вокруг закрашенного: box = [x0,y0,x1,y1] */
+  function cropFor([x0, y0, x1, y1], W, H) {
+    const s = Math.max(MIN_CROP, W * .18, Math.max(x1 - x0, y1 - y0) * (1 + CONTEXT));
+    const w = Math.min(W, Math.round(s)), h = Math.min(H, Math.round(s));
+    const at = (a, b, len, max) => Math.round(Math.max(0, Math.min(max - len, (a + b - len) / 2)));
+    return { x: at(x0, x1, w, W), y: at(y0, y1, h, H), w, h };
+  }
+  /** Размер для модели: длинная сторона 1024, кратно 16 */
+  function modelSize(w, h) {
+    const k = MAX_SIDE / Math.max(w, h), f = v => Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.round(v * k / STEP) * STEP));
+    return { w: f(w), h: f(h) };
+  }
+
+  /* ---------- Вспомогательное ---------- */
+  function shrink(px, w, h, gw, gh, ch) { // усреднение по клеткам
+    const out = new Float32Array(gw * gh * ch), n = new Float32Array(gw * gh), stride = px.length / (w * h);
+    if (gw > w || gh > h) { // кусок меньше сетки: растягиваем, иначе в клетках будут дыры
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) for (let c = 0; c < ch; c++) out[(y * gw + x) * ch + c] = sample(px, w, h, (x + .5) * w / gw - .5, (y + .5) * h / gh - .5, c, stride);
+      return out;
+    }
+    for (let y = 0; y < h; y++) {
+      const gy = Math.min(gh - 1, y * gh / h | 0);
+      for (let x = 0; x < w; x++) {
+        const g = gy * gw + Math.min(gw - 1, x * gw / w | 0), i = (y * w + x) * stride;
+        n[g]++; for (let c = 0; c < ch; c++) out[g * ch + c] += px[i + c];
+      }
+    }
+    for (let g = 0; g < n.length; g++) if (n[g]) for (let c = 0; c < ch; c++) out[g * ch + c] /= n[g];
+    return out;
+  }
+  function blur(src, w, h, r) { // два прохода box-размытия, края повторяются
+    let a = src;
+    for (let pass = 0; pass < 2; pass++) for (const vertical of [false, true]) {
+      const b = new Float32Array(w * h), len = vertical ? h : w, lines = vertical ? w : h, st = vertical ? w : 1, ln = vertical ? 1 : w;
+      for (let l = 0; l < lines; l++) {
+        const at = i => a[l * ln + Math.max(0, Math.min(len - 1, i)) * st];
+        let s = 0; for (let i = -r; i <= r; i++) s += at(i);
+        for (let i = 0; i < len; i++) { b[l * ln + i * st] = s / (2 * r + 1); s += at(i + r + 1) - at(i - r); }
+      }
+      a = b;
+    }
+    return a;
+  }
+  function sample(f, w, h, x, y, c, stride) {
+    const X = Math.max(0, Math.min(w - 1, x)), Y = Math.max(0, Math.min(h - 1, y)), x0 = X | 0, y0 = Y | 0, x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), u = X - x0, v = Y - y0;
+    const g = (a, b) => f[(b * w + a) * stride + c];
+    return (g(x0, y0) * (1 - u) + g(x1, y0) * u) * (1 - v) + (g(x0, y1) * (1 - u) + g(x1, y1) * u) * v;
+  }
+  const IDENTITY = [1, 0, 0, 0, 1, 0];
+  function solve3(A, b) { // 3×3, Крамер
+    const d = m => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]), D = d(A);
+    if (Math.abs(D) < 1e-9) return null;
+    return [0, 1, 2].map(k => d(A.map((v, i) => i % 3 === k ? b[i / 3 | 0] : v)) / D);
+  }
+
+  /* ---------- Совмещение ---------- */
+  function detail(px, w, h, gw, gh) { // яркость без плавной части
+    const s = shrink(px, w, h, gw, gh, 3), g = new Float32Array(gw * gh);
+    for (let i = 0; i < g.length; i++) g[i] = .3 * s[i * 3] + .59 * s[i * 3 + 1] + .11 * s[i * 3 + 2];
+    const b = blur(g, gw, gh, 8);
+    return g.map((v, i) => Math.max(-40, Math.min(40, v - b[i])));
+  }
+  function blockShift(A, B, gw, gh, bx, by) {
+    let tex = 0;
+    for (let y = by; y < by + BLOCK; y += 2) for (let x = bx; x < bx + BLOCK; x += 2) tex += A[y * gw + x] ** 2;
+    if (tex / (BLOCK * BLOCK / 4) < MIN_TEXTURE) return null;
+    const cost = (dx, dy) => {
+      let s = 0;
+      for (let y = by; y < by + BLOCK; y += 2) for (let x = bx; x < bx + BLOCK; x += 2) s += Math.abs(A[y * gw + x] - B[(y + dy) * gw + x + dx]);
+      return s;
+    };
+    let best = [0, 0, Infinity];
+    for (let dy = -SEARCH; dy <= SEARCH; dy++) for (let dx = -SEARCH; dx <= SEARCH; dx++) { const c = cost(dx, dy); if (c < best[2]) best = [dx, dy, c]; }
+    const [dx, dy, c] = best;
+    if (Math.abs(dx) === SEARCH || Math.abs(dy) === SEARCH) return null;
+    const sub = (l, r) => { const q = l + r - 2 * c; return q > 0 ? (l - r) / (2 * q) : 0; };
+    return [bx + BLOCK / 2, by + BLOCK / 2, dx + sub(cost(dx - 1, dy), cost(dx + 1, dy)), dy + sub(cost(dx, dy - 1), cost(dx, dy + 1))];
+  }
+  function fitAffine(pts) {
+    let keep = pts, M = null;
+    for (let it = 0; it < 6; it++) {
+      if (keep.length < MIN_BLOCKS) return null;
+      const A = new Array(9).fill(0), bx = [0, 0, 0], by = [0, 0, 0];
+      for (const [x, y, dx, dy] of keep) { const v = [x, y, 1]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) A[i * 3 + j] += v[i] * v[j]; bx[i] += v[i] * (x + dx); by[i] += v[i] * (y + dy); } }
+      const p = solve3(A, bx), q = solve3(A, by);
+      if (!p || !q) return null;
+      M = [...p, ...q];
+      const errs = pts.map(([x, y, dx, dy]) => Math.hypot(M[0] * x + M[1] * y + M[2] - x - dx, M[3] * x + M[4] * y + M[5] - y - dy));
+      const med = [...errs].sort((a, b) => a - b)[errs.length >> 1], lim = Math.max(.8, 2 * med);
+      keep = pts.filter((_, i) => errs[i] <= lim);
+    }
+    return M;
+  }
+  /** Куда сместилась точка исходника в ответе модели: [a,b,c,d,e,f] в долях кадра */
+  function align(orig, w, h, gen, gwid, ghei, mask) {
+    const k = GRID / Math.max(w, h), gw = Math.round(w * k), gh = Math.round(h * k);
+    const A = detail(orig, w, h, gw, gh), B = detail(gen, gwid, ghei, gw, gh), m = shrink(mask, w, h, gw, gh, 1), pts = [];
+    for (let y = SEARCH + 1; y + BLOCK + SEARCH + 1 < gh; y += STRIDE) for (let x = SEARCH + 1; x + BLOCK + SEARCH + 1 < gw; x += STRIDE) {
+      let hit = false;
+      for (let j = y; j < y + BLOCK && !hit; j += 4) for (let i = x; i < x + BLOCK && !hit; i += 4) hit = m[j * gw + i] > 8;
+      const s = hit ? null : blockShift(A, B, gw, gh, x, y);
+      if (s) pts.push(s);
+    }
+    const M = fitAffine(pts);
+    if (!M) return IDENTITY;
+    return [M[0], M[1] * gh / gw, M[2] / gw, M[3] * gw / gh, M[4], M[5] / gh];
+  }
+
+  /* ---------- Свет ---------- */
+  /** Плавная поправка цвета по незакрашенным местам: поле FIELD×… из 3 каналов */
+  function lightField(orig, w, h, gen, gwid, ghei, mask, M) {
+    const k = FIELD / Math.max(w, h), gw = Math.max(8, Math.round(w * k)), gh = Math.max(8, Math.round(h * k));
+    const a = shrink(orig, w, h, gw, gh, 3), m = shrink(mask, w, h, gw, gh, 1), sm = shrink(gen, gwid, ghei, gw, gh, 3), d = new Float32Array(gw * gh * 3), ok = new Float32Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const u = (x + .5) / gw, v = (y + .5) / gh, sx = (M[0] * u + M[1] * v + M[2]) * gw - .5, sy = (M[3] * u + M[4] * v + M[5]) * gh - .5, i = y * gw + x;
+      for (let c = 0; c < 3; c++) d[i * 3 + c] = a[i * 3 + c] - sample(sm, gw, gh, sx, sy, c, 3);
+    }
+    const near = blur(m, gw, gh, 1), free = [];
+    for (let i = 0; i < ok.length; i++) if (near[i] < 2) free.push(i);
+    const med = [0, 1, 2].map(c => { const v = free.map(i => d[i * 3 + c]).sort((p, q) => p - q); return v.length ? v[v.length >> 1] : 0; });
+    for (const i of free) if ([0, 1, 2].every(c => Math.abs(d[i * 3 + c] - med[c]) < OUTLIER)) ok[i] = 1;
+    const [nN, wide] = [6, 24].map(r => blur(ok, gw, gh, r)), out = new Float32Array(gw * gh * 3);
+    for (let c = 0; c < 3; c++) {
+      const v = ok.map((o, i) => o * Math.max(-MAX_DIFF, Math.min(MAX_DIFF, d[i * 3 + c]))), [vN, vW] = [6, 24].map(r => blur(v, gw, gh, r));
+      for (let i = 0; i < ok.length; i++) {
+        const t = nN[i] / (nN[i] + .1), far = wide[i] > 1e-3 ? vW[i] / wide[i] : med[c];
+        out[i * 3 + c] = t * (nN[i] > 1e-3 ? vN[i] / nN[i] : far) + (1 - t) * far;
+      }
+    }
+    return { f: out, w: gw, h: gh };
+  }
+
+  /** orig: RGBA куска w×h, gen: RGBA ответа gw×gh, mask: 255 = закрашено. Возвращает новый RGBA */
+  function apply(orig, w, h, gen, gw, gh, mask) {
+    const M = align(orig, w, h, gen, gw, gh, mask), L = lightField(orig, w, h, gen, gw, gh, mask, M);
+    const r = Math.max(1, Math.round(Math.max(w, h) / 320)), alpha = blur(Float32Array.from(mask), w, h, r), out = new Uint8ClampedArray(orig);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, al = Math.min(1, alpha[i] / 255);
+      if (al < .004) continue;
+      const u = (x + .5) / w, v = (y + .5) / h, sx = (M[0] * u + M[1] * v + M[2]) * gw - .5, sy = (M[3] * u + M[4] * v + M[5]) * gh - .5;
+      for (let c = 0; c < 3; c++) {
+        const g = sample(gen, gw, gh, sx, sy, c, 4) + sample(L.f, L.w, L.h, u * L.w - .5, v * L.h - .5, c, 3);
+        out[i * 4 + c] = orig[i * 4 + c] * (1 - al) + g * al;
+      }
+    }
+    return out;
+  }
+  return { cropFor, modelSize, align, apply };
+})();
+</script>
 <script id="eraser">
 /* Ластик: мазок пальцем → MI-GAN в worker. Вставляется в index.html командой: node build.mjs */
 const Eraser = (() => {
@@ -706,6 +869,28 @@ const Eraser = (() => {
   const MAX_SIDE = 4000, MIN_CROP = 512, CONTEXT = 1.1, MAX_UNDO = 12, MAX_ZOOM = 8;
   let worker = null, ready = null, waiting = null;
   let st = null; // состояние открытого редактора
+
+  /* ---------- Сервер ИИ ---------- */
+  const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const AI_URL = LOCAL ? 'http://127.0.0.1:8787/' : 'https://foto.mira-foto.workers.dev/', AI_TIMEOUT = 60000, AI_JPEG = .95, SEEDS = [4, 2, 3, 33, 21, 7, 11, 5];
+  const AI_ITEMS = [['flaschen', 'Флаконы, мыло'], ['kabel', 'Шнуры'], ['textil', 'Полотенца, одежда'], ['matte', 'Коврик'], ['schwamm', 'Мочалки'], ['kueche', 'Посуда, кухня'], ['klein', 'Бумаги, мелочи']];
+  const AI_ERR = { code: 'Код не подошёл. Проверьте его и нажмите ещё раз.', quota: 'Бесплатный лимит на сегодня кончился. Завтра снова заработает, пока есть «Стереть на телефоне».', rate: 'Слишком часто. Подождите минуту.', net: 'Нет связи с сервером. Проверьте интернет.', model: 'ИИ сейчас не отвечает. Попробуйте ещё раз.' };
+  const chosen = new Set();
+  let code = '';
+  try { code = localStorage.getItem('foto-kod') || ''; } catch (e) { /* хранилище недоступно */ }
+  function setCode(v) { code = v.trim(); try { localStorage.setItem('foto-kod', code); } catch (e) { /* хранилище недоступно */ } }
+  const fromLink = /^#kod=([\w-]{6,64})$/.exec(location.hash);
+  if (fromLink) { setCode(fromLink[1]); history.replaceState(null, '', location.pathname + location.search); }
+  async function askAI(jpeg, size, items, seed) {
+    const form = new FormData();
+    form.append('image', jpeg, 'in.jpg');
+    for (const [k, v] of Object.entries({ width: size.w, height: size.h, items: items.join(','), seed })) form.append(k, String(v));
+    let r;
+    try { r = await fetch(AI_URL, { method: 'POST', headers: { 'x-code': code }, body: form, signal: AbortSignal.timeout(AI_TIMEOUT) }); } catch (e) { throw new Error('net'); }
+    if (r.ok) return createImageBitmap(await r.blob()).catch(() => { throw new Error('model'); });
+    const j = await r.json().catch(() => ({}));
+    throw new Error(AI_ERR[j.error] ? j.error : 'model');
+  }
 
   /* ---------- Модель ---------- */
   async function fetchParts(onProgress) {
@@ -800,6 +985,8 @@ const Eraser = (() => {
     $('erGo').disabled = st.busy || !st.strokes.length;
     $('erSave').disabled = st.busy || !st.undo.length;
     $('erClose').disabled = st.busy;
+    $('aiGo').disabled = st.busy || !st.strokes.length; $('aiAgain').disabled = st.busy; $('aiAgain').hidden = !st.last || !!st.strokes.length;
+    for (const b of $('aiItems').children) b.disabled = st.busy;
   }
   const at = e => { const r = $('erView').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const toPhoto = ([x, y]) => [(x - st.tx) / st.k, (y - st.ty) / st.k];
@@ -847,16 +1034,58 @@ const Eraser = (() => {
         ctx.putImageData(new ImageData(r.rgba, c.w, c.h), c.x, c.y);
         patches.unshift({ x: c.x, y: c.y, before });
       }
-      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = [];
+      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = []; s.last = null;
       msg('Проверьте место. Осталось пятно: закрасьте его ещё раз.');
     } catch (e) {
       msg(location.protocol === 'file:' ? 'Ластик работает только по ссылке, не из файла.' : 'Ластик не запустился: ' + (e && e.message || e));
     }
     s.busy = false; if (st === s) { syncButtons(); redraw(); }
   }
+  const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  async function cleanGroup(ctx, g, W, H, items) {
+    const c = Patch.cropFor(g.box, W, H), size = Patch.modelSize(c.w, c.h), small = canvas(size.w, size.h), x = small.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high'; x.drawImage(ctx.canvas, c.x, c.y, c.w, c.h, 0, 0, size.w, size.h);
+    const jpeg = await new Promise(r => small.toBlob(r, 'image/jpeg', AI_JPEG));
+    if (!jpeg) throw new Error('model');
+    const bmp = await askAI(jpeg, size, items, SEEDS[st.tries % SEEDS.length]);
+    x.drawImage(bmp, 0, 0, size.w, size.h); bmp.close();
+    const gen = x.getImageData(0, 0, size.w, size.h).data, before = ctx.getImageData(c.x, c.y, c.w, c.h), mask = maskOf(g.strokes, c).map(v => 255 - v);
+    ctx.putImageData(new ImageData(Patch.apply(before.data, c.w, c.h, gen, size.w, size.h, mask), c.w, c.h), c.x, c.y);
+    return { x: c.x, y: c.y, before };
+  }
+  const restore = (s, patches) => patches.forEach(q => s.img.getContext('2d').putImageData(q.before, q.x, q.y));
+  function readyForAI() {
+    if ($('aiCode').value) setCode($('aiCode').value);
+    if (!chosen.size) { msg('Отметьте, что вы закрасили: флаконы, шнуры…'); return false; }
+    if (!code) { $('aiCodeRow').hidden = false; $('aiCode').focus(); msg('Введите код доступа.'); return false; }
+    return true;
+  }
+  async function cleanAI(strokes) {
+    if (!readyForAI()) return;
+    const s = st, groups = cluster(strokes), ctx = s.img.getContext('2d', { willReadFrequently: true }), patches = [];
+    s.busy = true; s.strokes = strokes; syncButtons();
+    try {
+      for (const [i, g] of groups.entries()) {
+        msg(`ИИ убирает ${i + 1} из ${groups.length}, около 5 секунд…`);
+        patches.unshift(await cleanGroup(ctx, g, s.img.width, s.img.height, [...chosen]));
+      }
+      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = []; s.last = strokes;
+      $('aiCodeRow').hidden = true; $('aiCode').value = '';
+      msg('Проверьте: не изменились ли розетка, кран, плитка. Плохо: «Другой вариант» или «Отменить».');
+    } catch (e) {
+      restore(s, patches); s.last = null;
+      if (e.message === 'code') $('aiCodeRow').hidden = false;
+      msg(AI_ERR[e.message] || AI_ERR.model);
+    }
+    s.busy = false; syncButtons(); redraw();
+  }
+  function cleanAgain() {
+    if (!readyForAI()) return;
+    const strokes = st.last; restore(st, st.undo.pop()); st.last = null; st.tries++; cleanAI(strokes);
+  }
   function undo() {
     if (st.strokes.length) st.strokes.pop();
-    else { const p = st.undo.pop(); if (p) p.forEach(q => st.img.getContext('2d').putImageData(q.before, q.x, q.y)); }
+    else { const p = st.undo.pop(); st.last = null; if (p) restore(st, p); }
     syncButtons(); redraw();
   }
   function close(result) {
@@ -876,18 +1105,25 @@ const Eraser = (() => {
     const img = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
     const x = img.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, img.width, img.height); bmp.close();
     return new Promise(done => {
-      st = { img, strokes: [], undo: [], live: null, ptr: new Map(), pinch: null, busy: false, done };
+      st = { img, strokes: [], undo: [], live: null, ptr: new Map(), pinch: null, busy: false, last: null, tries: 0, done };
       $('eraserView').hidden = false; document.body.style.overflow = 'hidden';
-      msg('Закрасьте вещь целиком, вместе с тенью. Двумя пальцами: приблизить.');
+      chosen.clear(); syncItems(); $('aiCodeRow').hidden = !!code;
+      msg('Закрасьте вещь целиком, вместе с тенью, и отметьте, что это. Двумя пальцами: приблизить. «Убрать с ИИ» отправит этот кусок на сервер Cloudflare.');
       fit(); syncButtons(); redraw();
     });
   }
+  function syncItems() { [...$('aiItems').children].forEach(b => b.setAttribute('aria-pressed', String(chosen.has(b.dataset.id)))); }
+  $('aiItems').append(...AI_ITEMS.map(([id, name]) => {
+    const b = Object.assign(document.createElement('button'), { className: 'btn ghost small', textContent: name });
+    b.dataset.id = id; b.addEventListener('click', () => { if (!chosen.delete(id)) chosen.add(id); syncItems(); });
+    return b;
+  }));
   const v = $('erView');
   v.addEventListener('pointerdown', down); v.addEventListener('pointermove', move);
   v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
   v.addEventListener('wheel', e => { if (!st) return; e.preventDefault(); zoomAt(...at(e), e.deltaY < 0 ? 1.15 : 1 / 1.15); redraw(); }, { passive: false });
   addEventListener('resize', () => { if (st) { fit(); redraw(); } });
-  $('erGo').addEventListener('click', erase); $('erUndo').addEventListener('click', undo);
+  $('erGo').addEventListener('click', erase); $('aiGo').addEventListener('click', () => cleanAI(st.strokes)); $('aiAgain').addEventListener('click', cleanAgain); $('erUndo').addEventListener('click', undo);
   $('erSave').addEventListener('click', save); $('erClose').addEventListener('click', () => close(null));
   return { open, cluster, cropFor };
 })();
@@ -925,7 +1161,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище недоступно: работаем без запоминания */ } };
 const say = t => { $('status').textContent = t; };
 
-let S = { ...PRESETS.std, straighten: true, force: 80, size: 2560, q: .9, preset: 'std', ...load('foto-s2', {}) };
+let S = { ...PRESETS.std, straighten: true, force: 100, size: 2560, q: .9, preset: 'std', ...load('foto-s3', {}) };
 let META = load('foto-meta', {});
 let items = [], cur = 0, results = new Map(), busy = false, stopAsked = false;
 const tilt = new Map(), failed = new Set(), cleaned = new Map();
@@ -948,7 +1184,7 @@ function syncSettings() {
   $('straighten').checked = S.straighten; $('force').value = S.force; $('v-force').textContent = S.force + '%'; $('size').value = String(S.size); $('q').value = String(S.q);
   document.querySelectorAll('#presets .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === S.preset)));
 }
-function change(patch) { S = { ...S, ...patch }; store('foto-s2', S); syncSettings(); syncRun(); schedule(); }
+function change(patch) { S = { ...S, ...patch }; store('foto-s3', S); syncSettings(); syncRun(); schedule(); }
 
 /* ---------- Текущее фото ---------- */
 const curItem = () => items[cur];

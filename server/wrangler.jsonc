@@ -1,0 +1,10 @@
+{
+  "name": "foto",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "ai": { "binding": "AI", "remote": true },
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "vars": { "ALLOWED_ORIGINS": "https://callmeonetwo.github.io" }
+}
