@@ -22,7 +22,7 @@ const ROOMS = [
   ['flur', 'Коридор', 'Flur', 'shoes, jackets on hooks, bags, umbrellas, keys, mail and small clutter'],
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
-const ANY_CLUTTER = 'toiletries, towels, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
+const ANY_CLUTTER = 'toiletries, towels, bath mats, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
@@ -287,15 +287,14 @@ function showResults() {
 }
 
 /* ---------- ChatGPT ---------- */
-const mkPrompt = room => `Edit the attached real estate listing photo(s) for an Exposé. Exactly ONE result image per attached photo: no variants of the same photo, no collage. If several photos are attached, they are different photos: edit each one separately, in the order attached. If you cannot finish all in one reply, stop and tell me which photo number is next; I will write "next".
-For every photo: remove all personal belongings: ${roomOf(room)[3] || ANY_CLUTTER}. Fill the cleared areas with the same surface that is already there (tiles, wall, countertop, floor). Do not add anything new.
-Keep everything else exactly the same: built-in fixtures, furniture, doors, windows, mirrors, lamps, room proportions and framing. Do not change or invent the view through the window. Do not repair or hide damage.
-Natural brightness, keep real textures, not overly white or glossy. Same aspect ratio as the original.`;
-const NEXT_PROMPT = 'Next: continue with the attached photos you have not edited yet, in order, with the same rules. Exactly one result image per photo, no variants, do not repeat photos that are already done. Tell me which photo numbers are still left.';
+const mkPrompt = room => `Edit this ONE attached photo for an honest real estate listing (Exposé). Make exactly one result image. Same aspect ratio, camera viewpoint and crop, highest resolution.
+REMOVE only loose personal belongings: ${roomOf(room)[3] || ANY_CLUTTER}. Remove them from mirror reflections too. Rebuild the plain surface behind them.
+KEEP EXACTLY: room size and proportions, tiles and joints, walls, floor, sink, taps, toilet, bathtub, glass, mirrors, radiators, wall sockets and switches (same number, position and shape; only unplug chargers), hooks, rails, doors, handles, windows and the view outside, lamps, furniture, rugs. If unsure whether an item is fixed, keep it.
+NEVER add, move or replace anything. Never repair or hide damage. Natural brightness, real textures, not overly white or glossy.`;
 let promptEdited = false;
 function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
-async function copyPrompt(text, done = 'Текст скопирован. В ChatGPT прикрепите скачанное фото и вставьте текст.') {
-  try { await navigator.clipboard.writeText(text); say(done); }
+async function copyPrompt(text) {
+  try { await navigator.clipboard.writeText(text); say('Текст скопирован. В новом чате ChatGPT прикрепите ОДНО фото и вставьте текст.'); }
   catch (e) { $('dGpt').open = true; $('gptPrompt').value = text; $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); }
 }
 
@@ -320,7 +319,6 @@ $('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); 
 $('nextPhoto').addEventListener('click', () => goTo(cur + 1));
 $('gptPrompt').addEventListener('input', () => { promptEdited = true; });
 ['gptGo', 'gptCopy'].forEach(id => $(id).addEventListener('click', () => copyPrompt($('gptPrompt').value)));
-$('gptNext').addEventListener('click', () => copyPrompt(NEXT_PROMPT, 'Скопировано. Вставьте в тот же чат ChatGPT.'));
 $('dlOne').addEventListener('click', downloadOne); $('dlAll').addEventListener('click', () => saveMany(exportList()));
 $('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 document.addEventListener('dragover', e => e.preventDefault());
