@@ -148,12 +148,12 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
         <button class="btn sun" id="dlOne">Скачать фото</button>
         <a class="btn ghost" id="gptGo" href="https://chatgpt.com/" target="_blank" rel="noopener">В ChatGPT</a>
       </div>
+      <button class="btn ghost" id="gptCopy" style="width:100%;margin:0 0 8px">Скопировать промпт</button>
       <details class="sub" id="dGpt">
         <summary>Что написать ChatGPT</summary>
         <p class="note"><b>1.</b> «Скачать фото». <b>2.</b> «В ChatGPT»: текст скопируется, откроется ChatGPT. <b>3.</b> Там «+», прикрепите скачанное фото, вставьте текст и отправьте. <b>4.</b> Результат добавьте сюда кнопкой «Добавить фото».</p>
         <p class="note"><b>Только одно фото на один чат.</b> Если кинуть сразу несколько, ChatGPT сделает одно, а остальные пропустит.</p>
         <textarea id="gptPrompt" rows="7" aria-label="Текст для ChatGPT"></textarea>
-        <div class="btns"><button class="btn ghost small" id="gptCopy">Только скопировать текст</button></div>
         <p class="note">ChatGPT может уменьшить фото и что-то перерисовать: проверьте сантехнику, мебель, вид из окна, плитку.</p>
       </details>
       <label class="note" for="p-room" style="display:block;margin:0 0 4px">Комната (порядок и имя файла)</label>
@@ -203,7 +203,7 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
   <section class="results" id="results">
     <details open>
       <summary>Готовые фото <small id="sumRes"></small></summary>
-      <div class="body"><p class="note" id="staleNote" hidden></p><button class="btn sun" id="dlAll" style="margin-bottom:12px"></button><div class="thumbs" id="thumbs"></div></div>
+      <div class="body"><p class="note" id="staleNote" hidden></p><div class="getrow" style="margin-bottom:12px"><button class="btn sun" id="dlAll"></button><button class="btn ghost" id="gptAny">Скопировать промпт</button></div><div class="thumbs" id="thumbs"></div></div>
     </details>
   </section>
 </div>
@@ -1153,7 +1153,7 @@ const ROOMS = [
   ['flur', 'Коридор', 'Flur', 'shoes, jackets on hooks, bags, umbrellas, keys, mail and small clutter'],
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
-const ANY_CLUTTER = 'toiletries, towels, bath mats, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
+const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, bath mats, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
@@ -1450,6 +1450,8 @@ $('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); 
 $('nextPhoto').addEventListener('click', () => goTo(cur + 1));
 $('gptPrompt').addEventListener('input', () => { promptEdited = true; });
 ['gptGo', 'gptCopy'].forEach(id => $(id).addEventListener('click', () => copyPrompt($('gptPrompt').value)));
+/* общий текст: подходит к любому скачанному фото, комната не важна */
+$('gptAny').addEventListener('click', () => copyPrompt(mkPrompt('')));
 $('dlOne').addEventListener('click', downloadOne); $('dlAll').addEventListener('click', () => saveMany(exportList()));
 $('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 document.addEventListener('dragover', e => e.preventDefault());

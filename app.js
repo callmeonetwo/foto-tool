@@ -22,7 +22,7 @@ const ROOMS = [
   ['flur', 'Коридор', 'Flur', 'shoes, jackets on hooks, bags, umbrellas, keys, mail and small clutter'],
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
-const ANY_CLUTTER = 'toiletries, towels, bath mats, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
+const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, bath mats, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
@@ -319,6 +319,8 @@ $('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); 
 $('nextPhoto').addEventListener('click', () => goTo(cur + 1));
 $('gptPrompt').addEventListener('input', () => { promptEdited = true; });
 ['gptGo', 'gptCopy'].forEach(id => $(id).addEventListener('click', () => copyPrompt($('gptPrompt').value)));
+/* общий текст: подходит к любому скачанному фото, комната не важна */
+$('gptAny').addEventListener('click', () => copyPrompt(mkPrompt('')));
 $('dlOne').addEventListener('click', downloadOne); $('dlAll').addEventListener('click', () => saveMany(exportList()));
 $('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 document.addEventListener('dragover', e => e.preventDefault());
