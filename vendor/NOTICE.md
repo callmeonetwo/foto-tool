@@ -1,0 +1,2 @@
+- `migan.part1.bin`, `migan.part2.bin`: MI-GAN (`migan_pipeline_v2.onnx`, split in two), MIT, Copyright (c) 2024 Picsart AI Research (PAIR). https://github.com/Picsart-AI-Research/MI-GAN
+- `ort.wasm.js`, `ort-glue.js`, `ort-wasm.bin`: onnxruntime-web 1.22.0, MIT, Copyright (c) Microsoft Corporation. https://github.com/microsoft/onnxruntime

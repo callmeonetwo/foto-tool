@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фото квартиры</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, calm, a phone tool used between viewings
+   IDEA: a sunlit room — opening the curtains on each photo
+   PICTURE: the before/after photo pinned at the top, always visible
+   COLOUR and TYPE: daylight white, graphite ink, window-light yellow; Onest
+   LAYOUT: phone first — pinned photo + strip, folding sections, bottom action bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--panel:light-dark(#f2f3f5,#1c1f24);--ink:light-dark(#17191d,#eceef1);--mute:light-dark(#5d636d,#9aa1ab);--line:light-dark(#dfe2e6,#2c3038);--sun:#ffb81c;--sunInk:#1a1400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px}
+header{padding:14px 0 8px}
+h1{font-size:clamp(22px,5.5vw,32px);line-height:1.1;margin:0;font-weight:800}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 6px;border-bottom:1px solid var(--line)}
+.stage{position:relative;background:var(--panel);border-radius:12px;overflow:hidden;height:min(42vh,380px);display:grid;place-items:center}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#after{background:var(--panel);clip-path:inset(0 0 0 var(--cut,50%))}
+.divider{position:absolute;top:0;bottom:0;left:var(--cut,50%);width:2px;background:var(--sun);pointer-events:none}
+.tag{position:absolute;top:8px;padding:1px 9px;border-radius:99px;font-size:13px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none}
+.tag.l{left:8px}.tag.r{right:8px;background:var(--sun);color:var(--sunInk)}
+#wipe{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.empty{text-align:center;padding:16px;color:var(--mute);font-size:15px}
+.empty svg{width:min(200px,55%);height:auto;display:block;margin:0 auto 8px}
+.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 0 2px}
+.strip button{flex:none;width:58px;height:58px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--panel);cursor:pointer;scroll-snap-align:start;position:relative}
+.strip button.sel{border-color:var(--sun)}
+.strip button.edited::after{content:"";position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;background:var(--sun);border:1.5px solid #fff}
+.strip button.star::before{content:"★";position:absolute;left:2px;bottom:0;font-size:15px;line-height:1.2;color:var(--sun);text-shadow:0 0 3px #000,0 0 2px #000}
+.strip button.bad{outline:2px solid #d33;outline-offset:-2px}
+.strip img:not([src]){visibility:hidden}
+[hidden]{display:none!important}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.info #angleInfo{text-align:right}
+.info{font-size:14px;color:var(--mute);min-height:1.4em;margin-top:4px;display:flex;justify-content:space-between;gap:8px}
+.pickrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.btn{appearance:none;border:0;border-radius:10px;padding:0 16px;min-height:48px;font:600 16px Onest,system-ui,sans-serif;cursor:pointer;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.sun{background:var(--sun);color:var(--sunInk)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.small{min-height:44px;padding:0 12px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.pick{position:relative;overflow:hidden}
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:100px}
+.count{color:var(--mute);font-size:15px}
+details{background:var(--panel);border-radius:12px;margin:10px 0}
+summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:600;font-size:17px;display:flex;justify-content:space-between;align-items:center;min-height:52px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"▾";color:var(--mute);transition:transform .15s}
+details[open] summary::after{transform:rotate(180deg)}
+summary small{font-weight:400;color:var(--mute);font-size:14px;margin-left:auto;margin-right:10px}
+.body{padding:0 16px 14px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.btn.ghost[aria-pressed=true]{background:var(--sun);color:var(--sunInk);border-color:var(--sun)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 3.4em;gap:0 10px;align-items:center;margin:6px 0}
+.row label{grid-column:1/-1;font-size:15px}
+.row label span{color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--sun);height:34px;margin:0}
+.val{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--sun);flex:none}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two label{font-size:14px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:8px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .btn{flex:1}
+.prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:8px;display:none;max-width:760px;margin-inline:auto}
+.prog i{display:block;height:100%;width:0;background:var(--sun);transition:width .2s}
+.status{font-size:14px;color:var(--mute);max-width:760px;margin:0 auto 6px;min-height:0}
+.status:empty{display:none}
+.results{display:none}
+.zips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.thumbs figure{margin:0;background:var(--bg);border-radius:8px;overflow:hidden}
+.thumbs img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.thumbs figcaption{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);padding-left:6px}
+.thumbs figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thumbs button{appearance:none;border:0;background:transparent;color:var(--ink);min-width:44px;min-height:40px;cursor:pointer;font-size:17px}
+.er{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.erhead{display:flex;gap:8px;padding:8px 12px}.erhead #erSave{margin-left:auto}
+#erView{flex:1;width:100%;min-height:0;touch-action:none;cursor:crosshair;background:var(--panel)}
+.erfoot{padding:8px 12px}.erctl{display:flex;gap:12px;align-items:center}.erctl label,.erctl .btn{flex:none}.erctl input{flex:1}
+@media(min-width:900px){.stage{height:min(52vh,520px)}}
+@media(prefers-reduced-motion:reduce){.prog i,summary::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Фото квартиры</h1></header>
+
+  <div class="top">
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 260 170" aria-hidden="true">
+          <rect width="260" height="170" rx="12" fill="var(--bg)"/>
+          <polygon points="20,150 240,150 210,120 50,120" fill="var(--line)"/>
+          <rect x="90" y="22" width="80" height="92" rx="4" fill="#ffe7a8" stroke="var(--mute)" stroke-width="3"/>
+          <line x1="130" y1="22" x2="130" y2="114" stroke="var(--mute)" stroke-width="3"/>
+          <line x1="90" y1="66" x2="170" y2="66" stroke="var(--mute)" stroke-width="3"/>
+          <polygon points="90,114 170,114 200,150 60,150" fill="#ffb81c" opacity=".35"/>
+        </svg>
+        Выберите фото, здесь будет «до / после»
+      </div>
+      <canvas id="before" hidden></canvas>
+      <canvas id="after" hidden></canvas>
+      <div class="divider" id="divider" hidden></div>
+      <span class="tag l" id="tagL" hidden>До</span>
+      <span class="tag r" id="tagR" hidden>После</span>
+      <input type="range" id="wipe" min="0" max="100" value="50" aria-label="Сравнить до и после" hidden>
+    </div>
+    <div class="strip" id="strip" aria-label="Фото"></div>
+    <div class="info"><span id="info"></span><span id="angleInfo"></span></div>
+  </div>
+
+  <div class="pickrow">
+    <span class="btn sun pick">Добавить фото<input type="file" id="pickInput" accept="image/*" multiple aria-label="Добавить фото"></span>
+    <span class="count" id="count">Фото не выбраны</span>
+    <button class="btn ghost small" id="clear" style="margin-left:auto" hidden>Очистить</button>
+  </div>
+
+  <details open id="dPhoto">
+    <summary>Это фото <small id="sumPhoto"></small></summary>
+    <div class="body">
+      <div class="btns" style="margin:0 0 10px">
+        <button class="btn ghost small" id="star" aria-pressed="false">☆ В экспозе</button>
+        <button class="btn ghost small" id="cover" aria-pressed="false">Титульное</button>
+      </div>
+      <div class="btns" style="margin:0 0 10px">
+        <button class="btn sun small" id="erOpen">Убрать вещи ластиком</button>
+        <button class="btn ghost small" id="erReset" hidden>Вернуть оригинал</button>
+      </div>
+      <label class="note" for="p-room" style="display:block;margin:0 0 4px">Комната (порядок и имя файла)</label>
+      <select id="p-room"></select>
+      <div class="row"><label for="p-rot">Поворот <span>(+ по часовой)</span></label><input type="range" id="p-rot" min="-8" max="8" step="0.1" value="0"><output class="val" id="pv-rot">0°</output></div>
+      <div class="row"><label for="p-key">Стены «падают» <span>(+ если сужаются кверху)</span></label><input type="range" id="p-key" min="-14" max="14" step="0.5" value="0"><output class="val" id="pv-key">0</output></div>
+      <div class="btns">
+        <button class="btn ghost small" id="resetPhoto">Сбросить это фото</button>
+        <button class="btn ghost small" id="nextPhoto">Следующее →</button>
+      </div>
+    </div>
+  </details>
+
+  <details id="dGpt">
+    <summary>Убрать вещи через ChatGPT <small id="gptName"></small></summary>
+    <div class="body">
+      <p class="note"><b>1.</b> Нажмите кнопку: промпт скопируется, откроется ChatGPT. <b>2.</b> Там «+» → прикрепите это фото из галереи (имя указано выше). <b>3.</b> Долгое нажатие в поле → «Вставить» → отправить. <b>4.</b> Сохраните результат и добавьте сюда кнопкой «Добавить фото».</p>
+      <label class="note" for="gptPrompt" style="display:block;margin:10px 0 4px">Промпт (можно поправить)</label>
+      <textarea id="gptPrompt" rows="7" style="width:100%;font:15px/1.4 Onest,system-ui,sans-serif;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:10px"></textarea>
+      <div class="btns">
+        <a class="btn sun" id="gptGo" href="https://chatgpt.com/" target="_blank" rel="noopener">Скопировать промпт и открыть ChatGPT</a>
+        <button class="btn ghost small" id="gptCopy">Только скопировать</button>
+      </div>
+      <p class="note">ChatGPT может уменьшить фото и что-то перерисовать. Проверьте: на месте ли сантехника и мебель, не изменился ли вид из окна, не «размазана» ли плитка.</p>
+    </div>
+  </details>
+
+  <details id="dLight">
+    <summary>Свет и цвет <small>для всех фото</small></summary>
+    <div class="body">
+      <div class="presets" id="presets">
+        <button class="btn ghost small" data-p="soft">Мягко</button>
+        <button class="btn ghost small" data-p="std">Стандарт</button>
+        <button class="btn ghost small" data-p="strong">Ярко</button>
+      </div>
+      <div id="sliders"></div>
+      <label class="check"><input type="checkbox" id="straighten" checked> Выравнивать наклон и стены автоматически</label>
+      <div class="row"><label for="force">Сила выравнивания стен <span>(меньше = больше комнаты в кадре)</span></label><input type="range" id="force" min="0" max="100" step="5" value="80"><output class="val" id="v-force"></output></div>
+      <p class="note">Программа ищет углы, двери и окна и ставит их вертикально. Что исправлено, написано под фото. Выжженное добела окно вернуть нельзя: деталей в файле уже нет.</p>
+    </div>
+  </details>
+
+  <details id="dExport">
+    <summary>Размер файлов</summary>
+    <div class="body two">
+      <div><label for="size">Размер</label>
+        <select id="size"><option value="2048">2048 px</option><option value="2560" selected>2560 px (рекоменд.)</option><option value="4000">Максимум</option></select></div>
+      <div><label for="q">Качество JPG</label>
+        <select id="q"><option value="0.85">85%</option><option value="0.9" selected>90%</option><option value="0.95">95%</option></select></div>
+    </div>
+  </details>
+
+  <details id="dHelp">
+    <summary>Как пользоваться</summary>
+    <div class="body">
+      <p class="note"><b>Быстро:</b> «Добавить фото» → отметьте хоть 200 → «Обработать и скачать». Стены, свет и цвет исправятся сами, архивы по 40 фото скачаются сами.</p><p class="note"><b>Для экспозе:</b> листайте миниатюры, отмечайте 15–25 лучших кнопкой «В экспозе» и выбирайте комнату. Тогда обработаются только они, с именами 01_Wohnzimmer_1.jpg. Кривой кадр поправьте ползунками, мелкие вещи сотрите ластиком.</p>
+      <p class="note">Если ничего не отмечено, обрабатываются все. Готовые фото хранятся в браузере: если вкладка закроется, они не пропадут. Фото никуда не отправляются, координаты GPS в готовые файлы не попадают. Мелочи убирайте ластиком, сложное через ChatGPT. Если кнопка «Добавить фото» не открывает галерею, откройте страницу в Chrome.</p>
+    </div>
+  </details>
+
+  <section class="results" id="results">
+    <details open>
+      <summary>Готовые фото <small id="sumRes"></small></summary>
+      <div class="body"><p class="note" id="staleNote" hidden></p><div class="zips" id="zips"></div><div class="thumbs" id="thumbs"></div></div>
+    </details>
+  </section>
+</div>
+
+<section class="er" id="eraserView" aria-label="Ластик" hidden>
+  <div class="erhead"><button class="btn ghost small" id="erClose">Закрыть</button><button class="btn ghost small" id="erUndo">Отменить</button><button class="btn sun small" id="erSave">Готово</button></div>
+  <canvas id="erView"></canvas>
+  <div class="erfoot">
+    <div class="status" id="erMsg" aria-live="polite"></div>
+    <div class="erctl"><label for="erBrush">Кисть</label><input type="range" id="erBrush" min="10" max="90" value="34"><button class="btn sun small" id="erGo">Стереть</button></div>
+  </div>
+</section>
+<div class="bar">
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="prog" id="prog"><i id="bar"></i></div>
+  <div class="in"><button class="btn sun" id="run" disabled>Обработать</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script id="core">
+/* Ядро обработки: чистые функции над пикселями, без DOM.
+   Источник правды. В index.html вставляется командой: node build.mjs */
+const Core = (() => {
+  const DEG = Math.PI / 180;
+  const MAX_ROLL = 8, MAX_PITCH = 16;      // градусы: больше — считаем, что так задумано
+  const MIN_KEEP = 0.62;                   // минимум площади кадра после кропа
+  const CLARITY = .18;                     // лёгкий локальный контраст
+  const NOISE_MAX = .0008;                 // потолок шумоподавления, чтобы не съесть швы плитки
+  const DEFAULT_F35 = 26;                  // основная камера телефона
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+  /* ---------- EXIF: фокусное в 35 мм (0xA405) ---------- */
+  function readF35(buf) {
+    try {
+      const v = new DataView(buf);
+      if (v.getUint16(0) !== 0xFFD8) return 0;
+      for (let p = 2; p + 4 < v.byteLength;) {
+        const marker = v.getUint16(p), len = v.getUint16(p + 2);
+        if (marker === 0xFFE1 && v.getUint32(p + 4) === 0x45786966) return f35FromTiff(v, p + 10);
+        if ((marker & 0xFF00) !== 0xFF00 || marker === 0xFFDA) return 0;
+        p += 2 + len;
+      }
+    } catch (e) { /* битый или обрезанный EXIF — берём значение по умолчанию */ }
+    return 0;
+  }
+  function f35FromTiff(v, t) {
+    const le = v.getUint16(t) === 0x4949;
+    const u16 = o => v.getUint16(t + o, le), u32 = o => v.getUint32(t + o, le);
+    const find = (ifd, tag) => {
+      const n = u16(ifd);
+      for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (u16(e) === tag) return e + 8; }
+      return 0;
+    };
+    const sub = find(u32(4), 0x8769);
+    if (!sub) return 0;
+    const at = find(u32(sub), 0xA405);
+    return at ? u16(at) : 0;
+  }
+
+  /* ---------- Отрезки, близкие к вертикали ---------- */
+  function grayOf(d, w, h) {
+    const g = new Float32Array(w * h);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+    return g;
+  }
+  function verticalEdges(g, w, h) {
+    const ang = new Float32Array(w * h), mag = new Float32Array(w * h), keep = new Uint8Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      let gx = (g[p - w + 1] + 2 * g[p + 1] + g[p + w + 1]) - (g[p - w - 1] + 2 * g[p - 1] + g[p + w - 1]);
+      let gy = (g[p + w - 1] + 2 * g[p + w] + g[p + w + 1]) - (g[p - w - 1] + 2 * g[p - w] + g[p - w + 1]);
+      const m = Math.hypot(gx, gy);
+      if (m < 40 || Math.abs(gy) > Math.abs(gx) * .5) continue;
+      if (gx < 0) { gx = -gx; gy = -gy; }
+      ang[p] = Math.atan2(gy, gx); mag[p] = m;
+    }
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x;
+      if (mag[p] && mag[p] >= mag[p - 1] && mag[p] > mag[p + 1]) keep[p] = 1;
+    }
+    return { ang, keep };
+  }
+  function growRegion(p0, w, ang, keep, used) {
+    const q = [p0]; used[p0] = 1;
+    let mean = ang[p0];
+    for (let i = 0; i < q.length; i++) {
+      const p = q[i];
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const n = p + dy * w + dx;
+        if (n < 0 || n >= keep.length || !keep[n] || used[n] || Math.abs(ang[n] - mean) > 10 * DEG) continue;
+        used[n] = 1; q.push(n); mean += (ang[n] - mean) / Math.min(q.length, 40);
+      }
+    }
+    return q;
+  }
+  function fitSegment(q, w) {
+    let sx = 0, sy = 0, sxy = 0, syy = 0, y0 = 1e9, y1 = -1e9;
+    for (const p of q) { const y = (p / w) | 0, x = p - y * w; sx += x; sy += y; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const n = q.length, mx = sx / n, my = sy / n;
+    for (const p of q) { const y = (p / w) | 0, x = p - y * w; sxy += (x - mx) * (y - my); syy += (y - my) ** 2; }
+    if (!syy) return null;
+    const k = sxy / syy;
+    let err = 0;
+    for (const p of q) { const y = (p / w) | 0, x = p - y * w; err += (x - mx - k * (y - my)) ** 2; }
+    return { x: mx, y: my, k, len: y1 - y0, rms: Math.sqrt(err / n) };
+  }
+  function findSegments(d, w, h) {
+    const { ang, keep } = verticalEdges(grayOf(d, w, h), w, h), used = new Uint8Array(w * h), out = [];
+    const minLen = Math.max(18, h * .07);
+    for (let p = 0; p < keep.length; p++) {
+      if (!keep[p] || used[p]) continue;
+      const q = growRegion(p, w, ang, keep, used);
+      if (q.length < minLen * .6) continue;
+      const s = fitSegment(q, w);
+      if (s && s.len >= minLen && s.rms < 1.2 && Math.abs(s.k) < .45) out.push(s);
+    }
+    return out.sort((a, b) => b.len - a.len).slice(0, 160);
+  }
+
+  /* ---------- Наклон камеры по вертикалям ----------
+     Направление «вверх» d=(a,-1,c) в координатах камеры. Точка схода (f*a/c, -f/c);
+     наклон линии в точке (x,y): dx/dy = (x*c - f*a) / (y*c + f). */
+  const predicted = (s, f, a, c) => (s.X * c - f * a) / (s.Y * c + f);
+  function solve2(segs, f, wts) {
+    let A = 0, B = 0, C = 0, U = 0, V = 0;
+    segs.forEach((s, i) => {
+      // k*(Y*c+f) = X*c - f*a  →  f*a + (k*Y - X)*c = -k*f
+      const p = f, q = s.k * s.Y - s.X, r = -s.k * f, t = wts[i];
+      A += t * p * p; B += t * p * q; C += t * q * q; U += t * p * r; V += t * q * r;
+    });
+    const det = A * C - B * B;
+    if (Math.abs(det) < 1e-9 * A * C) return null;
+    return { a: (U * C - V * B) / det, c: (A * V - B * U) / det };
+  }
+  function estimateTilt(d, w, h, f35) {
+    const f = focalPx(w, h, f35), none = { roll: 0, pitch: 0, support: 0 };
+    const segs = findSegments(d, w, h).map(s => ({ ...s, X: s.x - w / 2, Y: s.y - h / 2 }));
+    if (segs.length < 3) return none;
+    const TOL = .02;
+    const top = segs.slice(0, 60);
+    let best = null, bestScore = 0;
+    for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) {
+      if (Math.abs(top[i].X - top[j].X) < w * .12) continue;
+      const m = solve2([top[i], top[j]], f, [1, 1]);
+      if (!m || !plausible(m)) continue;
+      let sc = 0;
+      for (const s of segs) { const e = Math.abs(predicted(s, f, m.a, m.c) - s.k); if (e < TOL) sc += s.len * (1 - e / TOL); }
+      sc *= 1 - .25 * Math.hypot(m.a, m.c);
+      if (sc > bestScore) { bestScore = sc; best = m; }
+    }
+    if (!best || bestScore < h * .5) return rollOnly(segs, h);
+    for (let it = 0; it < 6; it++) {
+      const wts = segs.map(s => { const e = (predicted(s, f, best.a, best.c) - s.k) / TOL; return Math.abs(e) < 1.5 ? s.len / (1 + e * e * 4) : 0; });
+      const n = solve2(segs, f, wts);
+      if (!n || !plausible(n)) break;
+      best = n;
+    }
+    const roll = Math.atan(best.a) / DEG, pitch = Math.atan(best.c) / DEG;
+    return { roll, pitch, support: bestScore / h };
+  }
+  const plausible = m => Math.abs(m.a) < Math.tan(MAX_ROLL * DEG) && Math.abs(m.c) < Math.tan(MAX_PITCH * DEG);
+  function rollOnly(segs, h) {
+    let sw = 0, sk = 0, sl = 0;
+    const ks = segs.filter(s => Math.abs(s.k) < Math.tan(MAX_ROLL * DEG)).sort((p, q) => p.k - q.k);
+    if (ks.length < 3) return { roll: 0, pitch: 0, support: 0 };
+    const med = ks[ks.length >> 1].k;
+    for (const s of ks) { sl += s.len; if (Math.abs(s.k - med) < .03) { sw += s.len; sk += s.k * s.len; } }
+    if (sw < h * .5 || sw < sl * .5) return { roll: 0, pitch: 0, support: 0 };
+    return { roll: -Math.atan(sk / sw) / DEG, pitch: 0, support: sw / h };
+  }
+  const focalPx = (w, h, f35) => (f35 || DEFAULT_F35) / 36 * Math.max(w, h);
+
+  /* ---------- Гомография H: выходной пиксель → исходный ---------- */
+  const mul = (A, B) => { const r = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[j + 3] + A[i * 3 + 2] * B[j + 6]; return r; };
+  function uprightRotation(roll, pitch) {
+    // строки R: оси выровненной камеры в координатах исходной; R^T переводит выход → исходник
+    const down = norm([-Math.tan(roll * DEG), 1, -Math.tan(pitch * DEG)]);
+    const z = norm(cross([1, 0, 0], down)), x = cross(down, z);
+    return [x[0], down[0], z[0], x[1], down[1], z[1], x[2], down[2], z[2]];
+  }
+  const norm = v => { const l = Math.hypot(...v); return v.map(t => t / l); };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+  function planGeometry(W, H, tilt, f35) {
+    const f = focalPx(W, H, f35);
+    for (let s = 1; s > 0; s -= .1) {
+      const M = uprightRotation(tilt.roll * s, tilt.pitch * s);
+      const T = mul(M, [1 / f, 0, -W / 2 / f, 0, 1 / f, -H / 2 / f, 0, 0, 1]);
+      const map = mul([f, 0, W / 2, 0, f, H / 2, 0, 0, 1], T);
+      const rect = cropRect(map, W, H);
+      if (rect && rect.w * rect.h >= MIN_KEEP * W * H) return { map, rect, strength: s };
+    }
+    return { map: [1, 0, 0, 0, 1, 0, 0, 0, 1], rect: { x: 0, y: 0, w: W, h: H }, strength: 0 };
+  }
+  function inside(m, x, y, W, H) {
+    const z = m[6] * x + m[7] * y + m[8];
+    if (z <= .05) return false;
+    const u = (m[0] * x + m[1] * y + m[2]) / z, v = (m[3] * x + m[4] * y + m[5]) / z;
+    return u >= -.01 && v >= -.01 && u <= W + .01 && v <= H + .01;
+  }
+  /* наибольший прямоугольник; пропорции могут уйти до ±14%, чтобы срезать меньше комнаты */
+  const ASPECTS = [1, .93, 1.07, .88, 1.14];
+  function cropRect(m, W, H) {
+    const fits = (cx, cy, w, h) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => inside(m, cx + a * w / 2, cy + b * h / 2, W, H));
+    let best = null;
+    const scan = (x0, y0, step, n, aspects) => {
+      for (const t of aspects) {
+        const w = W * Math.sqrt(t), h = H / Math.sqrt(t);
+        for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+          const cx = x0 + i * step * W, cy = y0 + j * step * H;
+          let lo = 0, hi = 1.25;
+          for (let q = 0; q < 12; q++) { const mid = (lo + hi) / 2; if (fits(cx, cy, w * mid, h * mid)) lo = mid; else hi = mid; }
+          if (lo > 0 && (!best || lo > best.k)) best = { cx, cy, k: lo, t };
+        }
+      }
+    };
+    scan(W / 2, H / 2, .04, 6, ASPECTS);
+    if (!best) return null;
+    const t0 = best.t;
+    scan(best.cx, best.cy, .008, 5, [t0, t0 * .98, t0 * 1.02].map(v => clamp(v, .86, 1.16)));
+    const w = best.k * W * Math.sqrt(best.t), h = best.k * H / Math.sqrt(best.t);
+    return { x: best.cx - w / 2, y: best.cy - h / 2, w, h };
+  }
+  function outSize(W, H, r) { const k = Math.min(W / r.w, H / r.h); return { w: Math.round(r.w * k), h: Math.round(r.h * k) }; }
+  function warp(src, W, H, geo) {
+    const { map: m, rect: r } = geo, { w: ow, h: oh } = outSize(W, H, r), out = new Uint8ClampedArray(ow * oh * 4), kx = r.w / ow, ky = r.h / oh;
+    for (let y = 0, o = 0; y < oh; y++) {
+      const Y = r.y + (y + .5) * ky;
+      for (let x = 0; x < ow; x++, o += 4) {
+        const X = r.x + (x + .5) * kx, z = 1 / (m[6] * X + m[7] * Y + m[8]);
+        const u = clamp((m[0] * X + m[1] * Y + m[2]) * z - .5, 0, W - 1.001), v = clamp((m[3] * X + m[4] * Y + m[5]) * z - .5, 0, H - 1.001);
+        const iu = u | 0, iv = v | 0, a = u - iu, b = v - iv, p = (iv * W + iu) * 4, q = p + W * 4;
+        const w00 = (1 - a) * (1 - b), w10 = a * (1 - b), w01 = (1 - a) * b, w11 = a * b;
+        out[o] = src[p] * w00 + src[p + 4] * w10 + src[q] * w01 + src[q + 4] * w11 + .5;
+        out[o + 1] = src[p + 1] * w00 + src[p + 5] * w10 + src[q + 1] * w01 + src[q + 5] * w11 + .5;
+        out[o + 2] = src[p + 2] * w00 + src[p + 6] * w10 + src[q + 2] * w01 + src[q + 6] * w11 + .5;
+        out[o + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  /* ---------- Баланс белого: самый частый почти-нейтральный оттенок (стены, потолок) ---------- */
+  function whiteBalance(d) {
+    const N = 33, R = .5, hist = new Float64Array(N * N), bin = v => Math.round((v + R) / (2 * R) * (N - 1));
+    const step = Math.max(1, Math.floor(d.length / 4 / 60000)) * 4, samples = [];
+    for (let i = 0; i < d.length; i += step) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], Y = .299 * r + .587 * g + .114 * b;
+      if (Y < 40 || Math.max(r, g, b) > 250 || Math.min(r, g, b) < 8) continue;
+      const u = Math.log(r / g), v = Math.log(b / g);
+      if (Math.abs(u) >= R || Math.abs(v) >= R) continue;
+      const green = u + v; // отклонение от линии «тёплый — холодный»
+      // вес почти не зависит от яркости: иначе маленькое окно перевешивает стены
+      const w = Math.sqrt(Y / 255) * Math.exp(-((u * u + v * v) / .16)) * Math.exp(-(green * green) / .04);
+      hist[bin(v) * N + bin(u)] += w; samples.push(u, v, w);
+    }
+    let bi = -1, bv = 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      let s = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += hist[(y + j) * N + x + i];
+      if (s > bv) { bv = s; bi = y * N + x; }
+    }
+    if (bi < 0 || samples.length < 300) return [1, 1, 1];
+    const u0 = (bi % N) / (N - 1) * 2 * R - R, v0 = ((bi / N) | 0) / (N - 1) * 2 * R - R;
+    let su = 0, sv = 0, sw = 0;
+    for (let i = 0; i < samples.length; i += 3) {
+      if (Math.hypot(samples[i] - u0, samples[i + 1] - v0) > .06) continue;
+      su += samples[i] * samples[i + 2]; sv += samples[i + 1] * samples[i + 2]; sw += samples[i + 2];
+    }
+    if (!sw) return [1, 1, 1];
+    return [clamp(Math.exp(-su / sw), .72, 1.35), 1, clamp(Math.exp(-sv / sw), .72, 1.5)];
+  }
+
+  /* ---------- Карта освещённости: fast guided filter ---------- */
+  function boxBlur(a, w, h, r) {
+    const t = new Float32Array(w * h), o = new Float32Array(w * h), col = new Float32Array(w);
+    for (let y = 0; y < h; y++) for (let x = 0, s = 0, n = 0; x < w + r; x++) {
+      if (x < w) { s += a[y * w + x]; n++; }
+      if (x - 2 * r - 1 >= 0) { s -= a[y * w + x - 2 * r - 1]; n--; }
+      if (x - r >= 0) t[y * w + x - r] = s / n;
+    }
+    // по строкам, а не по столбцам: так быстрее на больших фото
+    for (let y = 0, n = 0; y < h + r; y++) {
+      if (y < h) { n++; for (let x = 0, p = y * w; x < w; x++) col[x] += t[p + x]; }
+      if (y - 2 * r - 1 >= 0) { n--; for (let x = 0, p = (y - 2 * r - 1) * w; x < w; x++) col[x] -= t[p + x]; }
+      if (y - r >= 0) for (let x = 0, p = (y - r) * w; x < w; x++) o[p + x] = col[x] / n;
+    }
+    return o;
+  }
+  /* Шумоподавление яркости: сила по самому фото (медиана дисперсии ровных мест) */
+  function denoise(d, W, H) {
+    const n = W * H, Y = new Float32Array(n);
+    for (let i = 0, j = 0; j < n; i += 4, j++) Y[j] = (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) / 255;
+    const R = 2, v = new Float32Array(n);
+    let m = boxBlur(Y, W, H, R);
+    for (let j = 0; j < n; j++) v[j] = Y[j] * Y[j];
+    const mm = boxBlur(v, W, H, R), smp = [];
+    for (let j = 0; j < n; j++) v[j] = Math.max(0, mm[j] - m[j] * m[j]);
+    for (let j = 0, st = Math.max(1, (n / 20000) | 0); j < n; j += st) if (m[j] > .08 && m[j] < .92) smp.push(v[j]);
+    smp.sort((a, b) => a - b);
+    const eps = smp.length ? clamp(smp[smp.length >> 1] * 3, 0, NOISE_MAX) : 0;
+    if (eps < 1e-5) return d;
+    const a = v;
+    for (let j = 0; j < n; j++) { a[j] = v[j] / (v[j] + eps); m[j] *= 1 - a[j]; }
+    const A = boxBlur(a, W, H, R), B = boxBlur(m, W, H, R);
+    for (let i = 0, j = 0; j < n; i += 4, j++) {
+      const dy = (A[j] * Y[j] + B[j] - Y[j]) * 255;
+      d[i] += dy; d[i + 1] += dy; d[i + 2] += dy;
+    }
+    return d;
+  }
+  function lightMap(d, W, H) {
+    const k = Math.min(1, 240 / Math.max(W, H)), w = Math.max(4, Math.round(W * k)), h = Math.max(4, Math.round(H * k));
+    const Y = new Float32Array(w * h), n = new Uint16Array(w * h), st = Math.max(1, Math.floor(.5 / k));
+    for (let y = 0; y < H; y += st) { const sy = Math.min(h - 1, (y * h / H) | 0); for (let x = 0; x < W; x += st) {
+      const i = (y * W + x) * 4, j = sy * w + Math.min(w - 1, (x * w / W) | 0);
+      Y[j] += .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]; n[j]++;
+    } }
+    for (let j = 0; j < Y.length; j++) Y[j] = n[j] ? Y[j] / n[j] / 255 : .5;
+    const r = Math.max(3, Math.round(Math.max(w, h) / 14)), EPS = .012;
+    const m = boxBlur(Y, w, h, r), mm = boxBlur(Y.map(v => v * v), w, h, r);
+    const a = new Float32Array(w * h), b = new Float32Array(w * h);
+    for (let i = 0; i < a.length; i++) { const va = Math.max(0, mm[i] - m[i] * m[i]); a[i] = va / (va + EPS); b[i] = m[i] * (1 - a[i]); }
+    return { w, h, a: boxBlur(a, w, h, r), b: boxBlur(b, w, h, r), Y };
+  }
+
+  /* ---------- Кривая по освещённости зоны ---------- */
+  function levels(Y) {
+    const s = Float32Array.from(Y).sort(), at = p => s[Math.min(s.length - 1, (s.length * p) | 0)];
+    return { lo: Math.min(at(.005) * .6, .06), hi: Math.max(at(.985), .7), med: at(.5) };
+  }
+  function buildCurve(lv, o) {
+    const lut = new Float32Array(1025), sh = o.shadows / 100, hl = o.windows / 100;
+    const med = clamp((lv.med - lv.lo) / (lv.hi - lv.lo), .08, .92);
+    const target = clamp(.69 + o.bright / 120, .3, .88);
+    // авто-экспозиция: тянем медиану к цели, но не более чем наполовину и без затемнения светлых кадров
+    const auto = clamp(Math.log(med + (target - med) * .8) / Math.log(med), .55, o.bright < 0 ? 1.5 : 1.02);
+    for (let i = 0; i <= 1024; i++) {
+      let L = clamp((i / 1024 - lv.lo) / (lv.hi - lv.lo), 0, 1.15);
+      L = Math.pow(L, auto);
+      L += sh * .95 * L * Math.pow(Math.max(0, 1 - L), 1.75) * clamp(L / .12, .35, 1);
+      const knee = .72;
+      if (L > knee) { const t = L - knee; L = knee + t * (1 - hl * .45) / (1 + t * hl * .6); }
+      lut[i] = Math.min(L, 1);
+    }
+    return lut;
+  }
+  function tone(d, W, H, o) {
+    const wb = whiteBalance(d), f = o.wb / 100;
+    const gr = (1 + (wb[0] - 1) * f) * (1 + o.temp / 200), gb = (1 + (wb[2] - 1) * f) * (1 - o.temp / 200);
+    const nl = 1 / (.299 * gr + .587 + .114 * gb), R = gr * nl, G = nl, B = gb * nl;
+    const lm = lightMap(d, W, H), lut = buildCurve(levels(lm.Y), o), sat = 1 + o.sat / 100;
+    const sx = lm.w / W, sy = lm.h / H;
+    for (let y = 0, i = 0; y < H; y++) {
+      const fy = clamp((y + .5) * sy - .5, 0, lm.h - 1.001), y0 = fy | 0, ty = fy - y0;
+      for (let x = 0; x < W; x++, i += 4) {
+        const fx = clamp((x + .5) * sx - .5, 0, lm.w - 1.001), x0 = fx | 0, tx = fx - x0, p = y0 * lm.w + x0, q = p + lm.w;
+        const w0 = (1 - tx) * (1 - ty), w1 = tx * (1 - ty), w2 = (1 - tx) * ty, w3 = tx * ty;
+        const Y0 = (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) / 255;
+        const base = clamp((lm.a[p] * w0 + lm.a[p + 1] * w1 + lm.a[q] * w2 + lm.a[q + 1] * w3) * Y0 + lm.b[p] * w0 + lm.b[p + 1] * w1 + lm.b[q] * w2 + lm.b[q + 1] * w3, .004, 1);
+        const li = Math.min(base * 1024, 1023.99), l0 = li | 0, lit = lut[l0] + (lut[l0 + 1] - lut[l0]) * (li - l0);
+        const gain = clamp(lit / base, .3, 3.2) * clamp(1 + CLARITY * (Y0 - base) / (base + .1), .8, 1.2);
+        // окно в комнате с тёплой лампой уже нейтральное: баланс стен сделал бы его синим
+        const bright = clamp((base - .45) / .2, 0, 1);
+        const neutral = bright ? clamp(1.6 - 10 * (Math.abs(d[i] - d[i + 1]) + Math.abs(d[i + 2] - d[i + 1])) / (d[i + 1] + 1), 0, 1) : 0;
+        const keep = bright * neutral, R1 = R + (1 - R) * keep, G1 = G + (1 - G) * keep, B1 = B + (1 - B) * keep;
+        let r = d[i] * R1 * gain, g = d[i + 1] * G1 * gain, b = d[i + 2] * B1 * gain;
+        // пересвет не должен окрашиваться от баланса белого
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        const Yn = .299 * r + .587 * g + .114 * b, keepWhite = mn > 235 ? (mn - 235) / 20 : 0;
+        // почти серое доводим до серого: белая плитка белая, а цветное не трогаем
+        const top = Math.max(r, g, b), ch = top > 1 ? (top - Math.min(r, g, b)) / top : 0, cq = clamp((ch - .045) / .11, 0, 1);
+        const pure = 1 - f * .85 * (1 - cq * cq * (3 - 2 * cq));
+        const s = sat * pure * (1 - keepWhite) * (mx > 0 && mx < 24 ? mx / 24 : 1);
+        d[i] = Yn + (r - Yn) * s; d[i + 1] = Yn + (g - Yn) * s; d[i + 2] = Yn + (b - Yn) * s;
+      }
+    }
+    return d;
+  }
+
+  /* ---------- Всё вместе ---------- */
+  function analyze(d, w, h, f35) {
+    const t = estimateTilt(d, w, h, f35), tiny = Math.abs(t.roll) < .2 && Math.abs(t.pitch) < .4;
+    return tiny ? { roll: 0, pitch: 0, support: t.support } : t;
+  }
+  /* force: доля автоисправления «падающих» стен, наклон исправляется всегда полностью */
+  function totalTilt(auto, adj, straighten, force) {
+    const a = straighten ? { roll: auto.roll, pitch: auto.pitch * force } : { roll: 0, pitch: 0 };
+    return { roll: a.roll - (adj ? adj.rot : 0), pitch: a.pitch + (adj ? adj.key : 0) };
+  }
+  function process(d, W, H, o, auto, adj, f35) {
+    const t = totalTilt(auto, adj, o.straighten, o.force === undefined ? 1 : o.force / 100);
+    const moved = Math.abs(t.roll) > .05 || Math.abs(t.pitch) > .05;
+    const geo = moved ? planGeometry(W, H, t, f35) : null;
+    const moving = geo && geo.strength, px = moving ? warp(d, W, H, geo) : d, { w, h } = moving ? outSize(W, H, geo.rect) : { w: W, h: H };
+    if (o.clean !== false) denoise(px, w, h);
+    tone(px, w, h, o);
+    return { px, w, h, strength: geo ? geo.strength : 1, keep: geo ? geo.rect.w * geo.rect.h / (W * H) : 1 };
+  }
+  return { readF35, findSegments, estimateTilt, analyze, planGeometry, outSize, warp, whiteBalance, denoise, tone, process, focalPx, uprightRotation };
+})();
+</script>
+<script id="engine">
+/* Декодирование и рендер: worker, а без OffscreenCanvas — тот же код в странице.
+   Плюс хранилище готовых фото. Вставляется в index.html командой: node build.mjs */
+const Foto = (() => {
+  function makeEngine(canvas, toBlob) {
+    let cache = null;
+    async function open(file, key, f35known) {
+      if (cache && cache.key === key) return cache;
+      if (cache) { cache.bmp.close(); cache = null; }
+      const f35 = f35known || Core.readF35(await file.slice(0, 131072).arrayBuffer());
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return cache = { key, bmp, f35 };
+    }
+    function pixels(bmp, side) {
+      const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      const c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, w, h);
+      return { img: x.getImageData(0, 0, w, h), w, h };
+    }
+    function shrink(src, w, h, side) {
+      const k = Math.min(1, side / Math.max(w, h)), t = canvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))), x = t.getContext('2d');
+      x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, t.width, t.height);
+      return toBlob(t, .8);
+    }
+    function tiltOf(c) { const { img, w, h } = pixels(c.bmp, 640); return Core.analyze(img.data, w, h, c.f35); }
+    return async m => {
+      if (m.kind === 'thumb') {
+        const bmp = await createImageBitmap(m.file, { imageOrientation: 'from-image' });
+        try { return { blob: await shrink(bmp, bmp.width, bmp.height, m.side) }; } finally { bmp.close(); }
+      }
+      const c = await open(m.file, m.key, m.f35), auto = m.auto || tiltOf(c), { img, w, h } = pixels(c.bmp, m.side);
+      const before = m.kind === 'preview' ? new Uint8ClampedArray(img.data) : null;
+      const r = Core.process(img.data, w, h, m.o, auto, m.adj, c.f35);
+      const info = { auto, w: r.w, h: r.h, bw: w, bh: h, strength: r.strength, keep: r.keep };
+      if (before) return { ...info, before, after: r.px };
+      c.bmp.close(); cache = null;
+      const out = canvas(r.w, r.h); out.getContext('2d').putImageData(new ImageData(r.px, r.w, r.h), 0, 0);
+      return { ...info, blob: await toBlob(out, m.q), thumb: await shrink(out, r.w, r.h, 300) };
+    };
+  }
+
+  const PRI = { preview: 0, export: 1, thumb: 2 };
+  const queue = [];
+  let active = null, worker = null, local = null, seq = 0;
+  function bootWorker() {
+    if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return;
+    const src = document.getElementById('core').textContent + ';const run=(' + makeEngine + ')((w,h)=>new OffscreenCanvas(w,h),(c,q)=>c.convertToBlob({type:"image/jpeg",quality:q}));' +
+      'onmessage=async e=>{try{const r=await run(e.data);postMessage({r},r.before?[r.before.buffer,r.after.buffer]:[])}catch(x){postMessage({err:String(x&&x.message||x)})}}';
+    try { worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); } catch (e) { worker = null; return; }
+    worker.onmessage = e => finish(e.data.err ? new Error(e.data.err) : null, e.data.r);
+    worker.onerror = () => { worker.terminate(); worker = null; if (active) { queue.unshift(active); active = null; } pump(); };
+  }
+  function makeLocal() {
+    return makeEngine((w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }),
+      (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('encode')), 'image/jpeg', q)));
+  }
+  function finish(err, r) { const a = active; active = null; if (a) (err ? a.no(err) : a.ok(r)); pump(); }
+  function pump() {
+    if (active || !queue.length) return;
+    queue.sort((a, b) => a.pri - b.pri || a.id - b.id);
+    active = queue.shift();
+    if (worker) { worker.postMessage(active.msg); return; }
+    local = local || makeLocal();
+    local(active.msg).then(r => finish(null, r), e => finish(e));
+  }
+  function job(msg) {
+    return new Promise((ok, no) => { queue.push({ msg, id: ++seq, pri: PRI[msg.kind], ok, no }); pump(); });
+  }
+  function dropThumbs() { for (let i = queue.length - 1; i >= 0; i--) if (queue[i].msg.kind === 'thumb') queue.splice(i, 1); }
+  bootWorker();
+
+  /* Готовые фото в IndexedDB: падение вкладки не теряет работу */
+  const opened = new Promise(ok => {
+    try {
+      const r = indexedDB.open('foto', 2);
+      r.onupgradeneeded = () => { for (const s of ['out', 'src']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'key' }); };
+      r.onblocked = () => ok(null);
+      r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
+    } catch (e) { ok(null); }
+  });
+  async function tx(store, mode, fn) {
+    const d = await opened; if (!d) return null;
+    return new Promise((ok, no) => {
+      const t = d.transaction(store, mode), q = fn(t.objectStore(store));
+      t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error);
+    });
+  }
+  const db = {
+    all: () => tx('out', 'readonly', s => s.getAll()), put: v => tx('out', 'readwrite', s => s.put(v)),
+    sources: () => tx('src', 'readonly', s => s.getAll()), putSource: v => tx('src', 'readwrite', s => s.put(v)), dropSource: k => tx('src', 'readwrite', s => s.delete(k)),
+    clear: async () => { await tx('out', 'readwrite', s => s.clear()); await tx('src', 'readwrite', s => s.clear()); },
+  };
+  return { job, dropThumbs, db };
+})();
+</script>
+<script id="eraser">
+/* Ластик: мазок пальцем → MI-GAN в worker. Вставляется в index.html командой: node build.mjs */
+const Eraser = (() => {
+  const $ = id => document.getElementById(id);
+  const PARTS = ['vendor/migan.part1.bin', 'vendor/migan.part2.bin'], WASM = 'vendor/ort-wasm.bin';
+  const MAX_SIDE = 4000, MIN_CROP = 512, CONTEXT = 1.1, MAX_UNDO = 12, MAX_ZOOM = 8;
+  let worker = null, ready = null, waiting = null;
+  let st = null; // состояние открытого редактора
+
+  /* ---------- Модель ---------- */
+  async function fetchParts(onProgress) {
+    const urls = [WASM, ...PARTS], out = [];
+    for (const [i, u] of urls.entries()) {
+      onProgress(i / urls.length);
+      const r = await fetch(u);
+      if (!r.ok) throw new Error('Не загрузился файл модели');
+      out.push(await r.arrayBuffer());
+    }
+    const total = out.slice(1).reduce((s, b) => s + b.byteLength, 0), model = new Uint8Array(total);
+    let at = 0;
+    for (const b of out.slice(1)) { model.set(new Uint8Array(b), at); at += b.byteLength; }
+    return { wasm: out[0], model: model.buffer };
+  }
+  function call(msg, transfer) {
+    return new Promise((ok, no) => { waiting = { ok, no }; worker.postMessage(msg, transfer); });
+  }
+  function boot(onProgress) {
+    if (ready) return ready;
+    ready = (async () => {
+      const { wasm, model } = await fetchParts(onProgress);
+      worker = new Worker('vendor/eraser-worker.js', { type: 'module' });
+      worker.onmessage = e => { const w = waiting; waiting = null; if (w) e.data.err ? w.no(new Error(e.data.err)) : w.ok(e.data); };
+      worker.onerror = e => { const w = waiting; waiting = null; if (w) w.no(new Error(e.message || 'worker')); };
+      await call({ kind: 'init', wasm, model }, [wasm, model]);
+    })();
+    ready.catch(() => { if (worker) worker.terminate(); worker = null; ready = null; });
+    return ready;
+  }
+
+  /* ---------- Геометрия мазков (координаты фото) ---------- */
+  const bounds = s => {
+    const xs = s.pts.map(p => p[0]), ys = s.pts.map(p => p[1]), r = s.w / 2;
+    return [Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r];
+  };
+  const touch = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+  const join = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+  function cluster(strokes) {
+    let groups = strokes.map(s => ({ strokes: [s], box: bounds(s) }));
+    for (let merged = true; merged;) {
+      merged = false;
+      for (let i = 0; i < groups.length && !merged; i++) for (let j = i + 1; j < groups.length && !merged; j++) {
+        if (!touch(groups[i].box, groups[j].box)) continue;
+        const g = { strokes: [...groups[i].strokes, ...groups[j].strokes], box: join(groups[i].box, groups[j].box) };
+        groups = [...groups.filter((_, k) => k !== i && k !== j), g]; merged = true;
+      }
+    }
+    return groups;
+  }
+  function cropFor([x0, y0, x1, y1], W, H) {
+    const side = Math.max(MIN_CROP, Math.max(x1 - x0, y1 - y0) * (1 + CONTEXT));
+    const w = Math.min(W, Math.round(side)), h = Math.min(H, Math.round(side));
+    const x = Math.round(Math.max(0, Math.min(W - w, (x0 + x1 - w) / 2))), y = Math.round(Math.max(0, Math.min(H - h, (y0 + y1 - h) / 2)));
+    return { x, y, w, h };
+  }
+  function drawStrokes(ctx, strokes) {
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const s of strokes) {
+      ctx.lineWidth = s.w; ctx.beginPath();
+      s.pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+      if (s.pts.length === 1) ctx.lineTo(s.pts[0][0] + .01, s.pts[0][1]);
+      ctx.stroke();
+    }
+  }
+  function maskOf(strokes, c) {
+    const m = Object.assign(document.createElement('canvas'), { width: c.w, height: c.h }), x = m.getContext('2d');
+    x.translate(-c.x, -c.y); x.strokeStyle = '#fff'; drawStrokes(x, strokes);
+    const d = x.getImageData(0, 0, c.w, c.h).data, out = new Uint8Array(c.w * c.h);
+    for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 60 ? 0 : 255;
+    return out;
+  }
+
+  /* ---------- Редактор ---------- */
+  const msg = t => { $('erMsg').textContent = t; };
+  function redraw() {
+    if (!st) return;
+    const v = $('erView'), dpr = Math.min(2, devicePixelRatio || 1), bw = v.clientWidth, bh = v.clientHeight;
+    if (v.width !== Math.round(bw * dpr) || v.height !== Math.round(bh * dpr)) { v.width = Math.round(bw * dpr); v.height = Math.round(bh * dpr); }
+    const x = v.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, v.width, v.height);
+    x.setTransform(st.k * dpr, 0, 0, st.k * dpr, st.tx * dpr, st.ty * dpr);
+    x.imageSmoothingQuality = 'high'; x.drawImage(st.img, 0, 0);
+    x.strokeStyle = 'rgba(255,60,60,.55)'; drawStrokes(x, st.live ? [...st.strokes, st.live] : st.strokes);
+  }
+  function fit() {
+    const v = $('erView'); st.fit = Math.min(v.clientWidth / st.img.width, v.clientHeight / st.img.height);
+    st.k = st.fit; st.tx = (v.clientWidth - st.img.width * st.k) / 2; st.ty = (v.clientHeight - st.img.height * st.k) / 2;
+  }
+  function syncButtons() {
+    $('erUndo').disabled = st.busy || !(st.strokes.length || st.undo.length);
+    $('erGo').disabled = st.busy || !st.strokes.length;
+    $('erSave').disabled = st.busy || !st.undo.length;
+    $('erClose').disabled = st.busy;
+  }
+  const at = e => { const r = $('erView').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const toPhoto = ([x, y]) => [(x - st.tx) / st.k, (y - st.ty) / st.k];
+  function down(e) {
+    if (!st || st.busy) return;
+    $('erView').setPointerCapture(e.pointerId); st.ptr.set(e.pointerId, at(e));
+    if (st.ptr.size === 1) st.live = { w: +$('erBrush').value / st.k, pts: [toPhoto(at(e))] };
+    else { st.live = null; st.pinch = pinchOf(); }
+    redraw();
+  }
+  function pinchOf() {
+    const [a, b] = [...st.ptr.values()];
+    return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+  }
+  function zoomAt(x, y, f) {
+    const k = Math.max(st.fit, Math.min(st.fit * MAX_ZOOM, st.k * f)), r = k / st.k;
+    st.tx = x - (x - st.tx) * r; st.ty = y - (y - st.ty) * r; st.k = k;
+    if (k === st.fit) fit();
+  }
+  function move(e) {
+    if (!st || !st.ptr.has(e.pointerId)) return;
+    st.ptr.set(e.pointerId, at(e));
+    if (st.ptr.size >= 2 && st.pinch) {
+      const p = pinchOf(); st.tx += p.x - st.pinch.x; st.ty += p.y - st.pinch.y; zoomAt(p.x, p.y, p.d / st.pinch.d); st.pinch = p;
+    } else if (st.live) st.live.pts.push(toPhoto(at(e)));
+    redraw();
+  }
+  function up(e) {
+    if (!st || !st.ptr.delete(e.pointerId)) return;
+    if (st.live && !st.ptr.size) { st.strokes.push(st.live); st.live = null; syncButtons(); }
+    if (!st.ptr.size) st.pinch = null;
+    redraw();
+  }
+  async function erase() {
+    const s = st; s.busy = true; syncButtons();
+    try {
+      msg('Загружаю ластик (первый раз около 40 МБ)…');
+      await boot(f => msg(`Загружаю ластик: ${Math.round(f * 100)}%`));
+      const groups = cluster(s.strokes), ctx = s.img.getContext('2d', { willReadFrequently: true }), patches = [];
+      for (const [i, g] of groups.entries()) {
+        msg(`Стираю ${i + 1} из ${groups.length}…`);
+        const c = cropFor(g.box, s.img.width, s.img.height), before = ctx.getImageData(c.x, c.y, c.w, c.h);
+        const rgba = new Uint8ClampedArray(before.data), mask = maskOf(g.strokes, c);
+        const r = await call({ kind: 'run', w: c.w, h: c.h, rgba, mask }, [rgba.buffer, mask.buffer]);
+        ctx.putImageData(new ImageData(r.rgba, c.w, c.h), c.x, c.y);
+        patches.unshift({ x: c.x, y: c.y, before });
+      }
+      s.undo = [...s.undo, patches].slice(-MAX_UNDO); s.strokes = [];
+      msg('Проверьте место. Осталось пятно: закрасьте его ещё раз.');
+    } catch (e) {
+      msg(location.protocol === 'file:' ? 'Ластик работает только по ссылке, не из файла.' : 'Ластик не запустился: ' + (e && e.message || e));
+    }
+    s.busy = false; if (st === s) { syncButtons(); redraw(); }
+  }
+  function undo() {
+    if (st.strokes.length) st.strokes.pop();
+    else { const p = st.undo.pop(); if (p) p.forEach(q => st.img.getContext('2d').putImageData(q.before, q.x, q.y)); }
+    syncButtons(); redraw();
+  }
+  function close(result) {
+    const s = st; st = null; $('eraserView').hidden = true; document.body.style.overflow = '';
+    s.img.width = s.img.height = 0; s.done(result);
+  }
+  async function save() {
+    st.busy = true; syncButtons();
+    const blob = await new Promise(r => st.img.toBlob(r, 'image/jpeg', .95));
+    if (!blob) { st.busy = false; syncButtons(); msg('Не хватило памяти, чтобы сохранить.'); return; }
+    close(blob);
+  }
+  /* Возвращает Blob с очищенным фото или null */
+  async function open(file) {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const img = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    const x = img.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, img.width, img.height); bmp.close();
+    return new Promise(done => {
+      st = { img, strokes: [], undo: [], live: null, ptr: new Map(), pinch: null, busy: false, done };
+      $('eraserView').hidden = false; document.body.style.overflow = 'hidden';
+      msg('Закрасьте вещь целиком, вместе с тенью. Двумя пальцами: приблизить.');
+      fit(); syncButtons(); redraw();
+    });
+  }
+  const v = $('erView');
+  v.addEventListener('pointerdown', down); v.addEventListener('pointermove', move);
+  v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
+  v.addEventListener('wheel', e => { if (!st) return; e.preventDefault(); zoomAt(...at(e), e.deltaY < 0 ? 1.15 : 1 / 1.15); redraw(); }, { passive: false });
+  addEventListener('resize', () => { if (st) { fit(); redraw(); } });
+  $('erGo').addEventListener('click', erase); $('erUndo').addEventListener('click', undo);
+  $('erSave').addEventListener('click', save); $('erClose').addEventListener('click', () => close(null));
+  return { open, cluster, cropFor };
+})();
+</script>
+<script id="app">
+/* Интерфейс. Вставляется в index.html командой: node build.mjs */
+{
+const $ = id => document.getElementById(id);
+const PRESETS = {
+  soft: { bright: 4, shadows: 25, windows: 30, temp: 0, sat: 2, wb: 55 },
+  std: { bright: 8, shadows: 45, windows: 45, temp: 0, sat: 6, wb: 75 },
+  strong: { bright: 16, shadows: 70, windows: 60, temp: 0, sat: 12, wb: 90 },
+};
+const DEFS = [
+  ['bright', 'Яркость', '', -30, 40], ['shadows', 'Тёмные углы', '(высветлить)', 0, 100], ['windows', 'Окна', '(притушить пересвет)', 0, 100],
+  ['temp', 'Холод ↔ тепло', '', -30, 30], ['sat', 'Насыщенность', '', -30, 40], ['wb', 'Авто-баланс белого', '', 0, 100],
+];
+/* id, подпись, имя файла (по-немецки, для экспозе), что убирать в ChatGPT */
+const ROOMS = [
+  ['', 'Не указана', 'Foto', ''],
+  ['aussen', 'Дом снаружи', 'Aussen', 'trash bins, bicycles, parked clutter'],
+  ['wohn', 'Гостиная', 'Wohnzimmer', 'clothes, bags, cables and chargers, papers, personal photos, toys, laundry and small clutter on tables, shelves and the floor'],
+  ['kueche', 'Кухня', 'Kueche', 'dishes, food, bottles, kitchen towels, sponges, dish soap, magnets and notes on the fridge, small clutter on the counters'],
+  ['schlaf', 'Спальня', 'Schlafzimmer', 'clothes, bags, shoes, cables and chargers, papers, personal photos, laundry and small clutter'],
+  ['zimmer', 'Другая комната', 'Zimmer', 'clothes, bags, cables and chargers, papers, personal photos, toys and small clutter'],
+  ['bad', 'Ванная / туалет', 'Bad', 'toiletries, soap, shampoo and shower gel bottles, toothbrushes, sponges, razors, towels, bath mats, laundry, items on the window sill, sink and bathtub edge'],
+  ['flur', 'Коридор', 'Flur', 'shoes, jackets on hooks, bags, umbrellas, keys, mail and small clutter'],
+  ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
+];
+const ANY_CLUTTER = 'toiletries, towels, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
+const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, ZIP_PART = 40, CONFIRM_MS = 4000;
+const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
+const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище недоступно: работаем без запоминания */ } };
+const say = t => { $('status').textContent = t; };
+
+let S = { ...PRESETS.std, straighten: true, force: 80, size: 2560, q: .9, preset: 'std', ...load('foto-s2', {}) };
+let META = load('foto-meta', {});
+let items = [], cur = 0, results = new Map(), busy = false, stopAsked = false;
+const tilt = new Map(), failed = new Set(), cleaned = new Map();
+const EMPTY = { rot: 0, key: 0, room: '', star: false, cover: false };
+const meta = k => ({ ...EMPTY, ...META[k] });
+const setMeta = (k, patch) => { META = { ...META, [k]: { ...meta(k), ...patch } }; store('foto-meta', META); };
+const adj = k => { const m = meta(k); return { rot: m.rot, key: m.key }; };
+const opts = () => ({ bright: S.bright, shadows: S.shadows, windows: S.windows, temp: S.temp, sat: S.sat, wb: S.wb, straighten: S.straighten, force: S.force });
+const verOf = k => { const c = cleaned.get(k); return c ? c.ver : 0; };
+const sig = k => JSON.stringify([opts(), adj(k), S.size, S.q, verOf(k)]);
+/* что отправлять на обработку: очищенное ластиком фото или оригинал */
+const source = it => { const c = cleaned.get(it.key); return c ? { file: c.blob, key: `${it.key}#${c.ver}`, f35: c.f35 } : { file: it.file, key: it.key }; };
+
+/* ---------- Настройки ---------- */
+$('sliders').innerHTML = DEFS.map(([k, t, h, mn, mx]) => `<div class="row"><label for="s-${k}">${t}${h ? ` <span>${h}</span>` : ''}</label><input type="range" id="s-${k}" min="${mn}" max="${mx}" step="1"><output class="val" id="v-${k}"></output></div>`).join('');
+$('p-room').innerHTML = ROOMS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('');
+const signed = v => (v > 0 ? '+' : '') + v;
+function syncSettings() {
+  DEFS.forEach(([k]) => { $('s-' + k).value = S[k]; $('v-' + k).textContent = ['bright', 'temp', 'sat'].includes(k) ? signed(S[k]) : S[k]; });
+  $('straighten').checked = S.straighten; $('force').value = S.force; $('v-force').textContent = S.force + '%'; $('size').value = String(S.size); $('q').value = String(S.q);
+  document.querySelectorAll('#presets .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === S.preset)));
+}
+function change(patch) { S = { ...S, ...patch }; store('foto-s2', S); syncSettings(); syncRun(); schedule(); }
+
+/* ---------- Текущее фото ---------- */
+const curItem = () => items[cur];
+const starredItems = () => items.filter(i => meta(i.key).star);
+const targets = () => { const s = starredItems(); return s.length ? s : items; };
+const pending = () => targets().filter(i => !failed.has(i.key) && (!results.has(i.key) || results.get(i.key).sig !== sig(i.key)));
+function syncRun() {
+  if (busy) return;
+  const p = pending(), n = starredItems().length;
+  $('run').disabled = !p.length;
+  $('run').textContent = !items.length ? 'Обработать' : !p.length ? 'Всё обработано' : `Обработать и скачать${n ? ' отмеченные' : ''} (${p.length})`;
+  $('count').textContent = !items.length ? 'Фото не выбраны' : `${items.length} фото` + (n ? `, ★ ${n}` : '');
+  $('clear').hidden = !items.length && !results.size;
+}
+function syncPhoto() {
+  const it = curItem(), m = it ? meta(it.key) : EMPTY;
+  $('p-rot').value = m.rot; $('pv-rot').textContent = signed(+m.rot.toFixed(1)) + '°';
+  $('p-key').value = m.key; $('pv-key').textContent = signed(m.key) + '°';
+  $('p-room').value = m.room;
+  $('star').setAttribute('aria-pressed', String(m.star)); $('star').textContent = m.star ? '★ В экспозе' : '☆ В экспозе';
+  $('cover').setAttribute('aria-pressed', String(m.cover));
+  ['p-rot', 'p-key', 'p-room', 'star', 'cover', 'resetPhoto', 'nextPhoto'].forEach(id => { $(id).disabled = !it; });
+  $('erOpen').disabled = !it || busy; $('erReset').hidden = !it || !cleaned.has(it.key);
+  $('sumPhoto').textContent = it ? `${cur + 1} из ${items.length}` : '';
+  $('gptName').textContent = it ? it.file.name : '';
+  [...$('strip').children].forEach((b, j) => {
+    const q = meta(items[j].key);
+    b.classList.toggle('sel', j === cur); b.classList.toggle('edited', !!(q.rot || q.key)); b.classList.toggle('star', q.star);
+    b.setAttribute('aria-label', `Фото ${j + 1}${q.star ? ', в экспозе' : ''}`);
+  });
+  syncRun();
+}
+function paint(id, px, w, h) { const c = $(id); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); }
+const showPhoto = on => { PHOTO_UI.forEach(id => { $(id).hidden = !on; }); $('empty').hidden = on; };
+let pv = 0, tmr;
+const schedule = () => { clearTimeout(tmr); tmr = setTimeout(preview, 90); };
+async function preview() {
+  const it = curItem(), my = ++pv; if (!it) return;
+  syncPhoto();
+  $('info').textContent = `Фото ${cur + 1} из ${items.length}`; $('angleInfo').textContent = '…';
+  let r;
+  try { r = await Foto.job({ kind: 'preview', ...source(it), side: PREVIEW_SIDE, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) }); }
+  catch (e) {
+    failed.add(it.key); syncRun();
+    if (my === pv) { showPhoto(false); $('angleInfo').textContent = 'Не открылось. HEIC сохраните как JPG.'; }
+    return;
+  }
+  tilt.set(it.key, r.auto);
+  if (my !== pv) return;
+  paint('before', r.before, r.bw, r.bh); paint('after', r.after, r.w, r.h);
+  showPhoto(true); $('angleInfo').textContent = tiltText(r);
+}
+function tiltText(r) {
+  if (!S.straighten) return 'авто выкл.';
+  const { roll, pitch } = r.auto, p = [];
+  if (Math.abs(roll) > .1) p.push(`наклон ${Math.abs(roll).toFixed(1)}°`);
+  if (Math.abs(pitch) > .1) p.push(`стены ${Math.abs(pitch).toFixed(1)}°`);
+  if (!p.length) return r.auto.support ? 'уже ровно' : 'линий не видно: проверьте сами';
+  return `исправлено: ${p.join(', ')}` + (r.strength < .99 ? ' (частично, иначе срежет кадр)' : '');
+}
+function goTo(i) {
+  if (!items.length) return;
+  cur = (i + items.length) % items.length; syncPhoto(); setPrompt();
+  const b = $('strip').children[cur]; if (b) b.scrollIntoView({ inline: 'center', block: 'nearest' });
+  preview();
+}
+const editMeta = patch => { const it = curItem(); if (!it) return; setMeta(it.key, patch); syncPhoto(); };
+
+/* ---------- Выбор файлов ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  io.unobserve(e.target);
+  const it = items.find(i => i.key === e.target.dataset.key); if (!it) return;
+  Foto.job({ kind: 'thumb', file: source(it).file, side: THUMB_SIDE }).then(
+    r => { const url = URL.createObjectURL(r.blob), img = e.target.querySelector('img'); img.onload = () => URL.revokeObjectURL(url); img.src = url; },
+    () => e.target.classList.add('bad'));
+}), { root: $('strip'), rootMargin: '0px 400px' });
+function stripButton(it) {
+  const b = document.createElement('button'), img = document.createElement('img');
+  b.dataset.key = it.key; img.alt = ''; b.append(img);
+  b.addEventListener('click', () => goTo(items.indexOf(it)));
+  io.observe(b);
+  return b;
+}
+function addFiles(list) {
+  const have = new Set(items.map(i => i.key));
+  const fresh = list.filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
+    .map(file => ({ file, key: `${file.name}|${file.size}|${file.lastModified}` })).filter(i => !have.has(i.key) && have.add(i.key));
+  if (!fresh.length) { if (list.length) say('Эти фото уже добавлены или это не картинки.'); return; }
+  const first = items.length;
+  items = [...items, ...fresh];
+  $('strip').append(...fresh.map(stripButton));
+  say(''); goTo(first);
+}
+async function clearAll() {
+  Foto.dropThumbs(); pv++; io.disconnect();
+  results.forEach(r => URL.revokeObjectURL(r.url));
+  items = []; cur = 0; results = new Map(); tilt.clear(); failed.clear(); cleaned.clear(); META = {}; store('foto-meta', META);
+  $('strip').replaceChildren(); $('info').textContent = $('angleInfo').textContent = ''; say('');
+  showPhoto(false); showResults(); syncPhoto();
+  try { await Foto.db.clear(); } catch (e) { say('Не удалось очистить память браузера.'); }
+}
+
+/* ---------- Ластик ---------- */
+function afterCleaning(it) {
+  const b = [...$('strip').children].find(x => x.dataset.key === it.key); if (b) io.observe(b);
+  syncPhoto(); showResults(); preview();
+}
+async function openEraser() {
+  const it = curItem(); if (!it || busy) return;
+  let blob;
+  try { blob = await Eraser.open(source(it).file); } catch (e) { say('Это фото не открылось.'); return; }
+  if (!blob) return;
+  const f35 = Core.readF35(await it.file.slice(0, 131072).arrayBuffer());
+  const rec = { key: it.key, blob, f35, ver: Date.now() };
+  cleaned.set(it.key, rec); afterCleaning(it);
+  try { await Foto.db.putSource(rec); } catch (e) { say('Фото очищено, но не сохранено на случай закрытия вкладки.'); }
+}
+async function resetEraser() {
+  const it = curItem(); if (!it) return;
+  cleaned.delete(it.key); afterCleaning(it);
+  try { await Foto.db.dropSource(it.key); } catch (e) { say('Не удалось удалить очищенную копию.'); }
+}
+
+/* ---------- Пакет ---------- */
+async function processOne(it) {
+  const s = sig(it.key);
+  const r = await Foto.job({ kind: 'export', ...source(it), side: S.size, q: S.q, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) });
+  tilt.set(it.key, r.auto);
+  const rec = { key: it.key, name: it.file.name, sig: s, n: items.indexOf(it), blob: r.blob, thumb: r.thumb };
+  const old = results.get(it.key); if (old) URL.revokeObjectURL(old.url);
+  results.set(it.key, { ...rec, url: URL.createObjectURL(r.thumb) });
+  try { return (await Foto.db.put(rec)) !== null; } catch (e) { return false; }
+}
+function setBusy(on) {
+  busy = on;
+  ['pickInput', 'clear', 'size', 'q', 'straighten', 'force', 'erOpen', 'erReset'].forEach(id => { $(id).disabled = on; });
+  document.querySelectorAll('#sliders input, #presets button').forEach(e => { e.disabled = on; });
+}
+async function runAll() {
+  if (busy) { stopAsked = true; $('run').disabled = true; return; }
+  const list = pending(); if (!list.length) return;
+  setBusy(true); stopAsked = false; $('run').textContent = 'Остановить'; $('prog').style.display = 'block';
+  let lock = null, bad = 0, persisted = true, done = 0;
+  try { lock = await navigator.wakeLock.request('screen'); } catch (e) { /* экран может погаснуть, это не ошибка */ }
+  for (const it of list) {
+    if (stopAsked) break;
+    say(`Обработка ${done + 1} из ${list.length}…`); $('bar').style.width = done / list.length * 100 + '%';
+    try { persisted = await processOne(it) && persisted; } catch (e) { bad++; failed.add(it.key); }
+    done++;
+  }
+  if (lock) lock.release();
+  $('bar').style.width = done / list.length * 100 + '%';
+  setBusy(false);
+  say((stopAsked ? `Остановлено, готово: ${done - bad}.` : `Готово: ${done - bad}.`) + (bad ? ` Не открылись: ${bad}.` : '') + (persisted ? '' : ' Память браузера недоступна, скачайте сейчас.'));
+  showResults(); syncRun();
+  if (!stopAsked) await autoDownload();
+  if (!stopAsked) $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+
+/* ---------- Имена и скачивание ---------- */
+function exportList() {
+  const all = [...results.values()], starred = all.filter(r => meta(r.key).star), list = starred.length ? starred : all;
+  const rank = r => { const m = meta(r.key), i = ROOMS.findIndex(x => x[0] === m.room); return m.cover ? -1 : i <= 0 ? ROOMS.length : i; };
+  const sorted = [...list].sort((a, b) => rank(a) - rank(b) || a.n - b.n), pad = Math.max(2, String(sorted.length).length), cnt = {};
+  return sorted.map((r, i) => {
+    const m = meta(r.key), label = roomOf(m.room)[2], no = String(i + 1).padStart(pad, '0');
+    cnt[label] = (cnt[label] || 0) + 1;
+    const tail = m.room ? `${label}_${cnt[label]}` : r.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}_-]+/gu, '_');
+    return { ...r, out: `${no}_${tail}.jpg`, stale: items.some(x => x.key === r.key) && r.sig !== sig(r.key) };
+  });
+}
+let dl;
+async function getDl() { if (dl !== undefined) return dl; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; } return dl; }
+setTimeout(getDl, 50);
+const DL_ERR = { declined: 'Скачивание отменено.', host_unavailable: 'Приложение не умеет сохранять файлы. Откройте страницу в Chrome.', rate_limited: 'Подождите пару секунд и нажмите ещё раз.', too_large: 'Файл слишком большой: уменьшите размер или качество.' };
+async function saveFile(name, data) {
+  const d = await getDl();
+  if (d) {
+    try { await d.save({ filename: name, data }); say('Сохранено: ' + name); } catch (e) { say(DL_ERR[e && e.code] || `Не получилось сохранить (${e && e.code || 'ошибка'}).`); }
+    return;
+  }
+  if (window.claude) { say('Скачивание недоступно в этом окне. Откройте страницу в Chrome.'); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Сохранено: ' + name);
+}
+async function saveZip(list, name, btn) {
+  if (typeof JSZip === 'undefined') { say('ZIP не загрузился (нет сети?). Скачивайте по одному.'); return; }
+  btn.disabled = true; say('Собираю архив…');
+  try {
+    const zip = new JSZip(); list.forEach(r => zip.file(r.out, r.blob));
+    await saveFile(name, await zip.generateAsync({ type: 'blob', compression: 'STORE' }));
+  } catch (e) { say('Архив не собрался: не хватило памяти. Скачивайте по одному.'); } finally { btn.disabled = false; }
+}
+const zipName = (a, z, parts) => parts > 1 ? `expose_${a + 1}-${z}.zip` : 'expose.zip';
+/* вне артефакта архивы скачиваются сами; в артефакте нужно подтверждение на каждый файл, поэтому там кнопки */
+async function autoDownload() {
+  if (window.claude) return;
+  const list = exportList(), parts = Math.ceil(list.length / ZIP_PART), summary = $('status').textContent;
+  for (let p = 0; p < parts; p++) {
+    const a = p * ZIP_PART, z = Math.min(list.length, a + ZIP_PART);
+    await saveZip(list.slice(a, z), zipName(a, z, parts), $('zips').children[p]);
+    await new Promise(r => setTimeout(r, 800));
+  }
+  say(`${summary} Архивов скачано: ${parts}. Если Chrome спросит про несколько файлов, нажмите «Разрешить».`);
+}
+function zipButton(list, p, parts) {
+  const a = p * ZIP_PART, z = Math.min(list.length, a + ZIP_PART), b = document.createElement('button');
+  b.className = 'btn sun'; b.textContent = parts > 1 ? `ZIP: фото ${a + 1}–${z}` : `Скачать ZIP (${list.length})`;
+  b.addEventListener('click', () => saveZip(list.slice(a, z), zipName(a, z, parts), b));
+  return b;
+}
+function resultFigure(r) {
+  const [fig, img, cap, sp, btn] = ['figure', 'img', 'figcaption', 'span', 'button'].map(t => document.createElement(t));
+  img.alt = ''; img.loading = 'lazy'; img.src = r.url; sp.textContent = r.out; btn.textContent = '⬇'; btn.setAttribute('aria-label', 'Скачать ' + r.out);
+  btn.addEventListener('click', () => saveFile(r.out, r.blob)); cap.append(sp, btn); fig.append(img, cap);
+  return fig;
+}
+function showResults() {
+  const list = exportList(), stale = list.filter(r => r.stale).length, parts = Math.ceil(list.length / ZIP_PART);
+  $('results').style.display = list.length ? 'block' : 'none';
+  $('sumRes').textContent = `${list.length} шт.`;
+  $('staleNote').hidden = !stale; $('staleNote').textContent = `Изменены после обработки: ${stale}. Нажмите «Обработать» ещё раз.`;
+  $('zips').replaceChildren(...Array.from({ length: parts }, (_, p) => zipButton(list, p, parts)));
+  $('thumbs').replaceChildren(...list.map(resultFigure));
+}
+
+/* ---------- ChatGPT ---------- */
+const mkPrompt = room => `Edit this real estate listing photo (for an Exposé). Remove all personal belongings: ${roomOf(room)[3] || ANY_CLUTTER}. Fill the cleared areas with the same surface that is already there (tiles, wall, countertop, floor). Do not add anything new.
+Keep everything else exactly the same: built-in fixtures, furniture, doors, windows, mirrors, lamps, room proportions and framing. Do not change or invent the view through the window. Do not repair or hide damage.
+Natural brightness, keep real textures, not overly white or glossy. Same aspect ratio as the original.`;
+let promptEdited = false;
+function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
+async function copyPrompt() { try { await navigator.clipboard.writeText($('gptPrompt').value); say('Промпт скопирован. Вставьте его в ChatGPT.'); } catch (e) { $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); } }
+
+/* ---------- События ---------- */
+DEFS.forEach(([k]) => $('s-' + k).addEventListener('input', e => change({ [k]: +e.target.value, preset: '' })));
+$('straighten').addEventListener('change', e => change({ straighten: e.target.checked }));
+$('force').addEventListener('input', e => change({ force: +e.target.value }));
+$('size').addEventListener('change', e => change({ size: +e.target.value }));
+$('q').addEventListener('change', e => change({ q: +e.target.value }));
+$('presets').addEventListener('click', e => { const p = e.target.closest('[data-p]'); if (p) change({ ...PRESETS[p.dataset.p], preset: p.dataset.p }); });
+$('wipe').addEventListener('input', e => $('stage').style.setProperty('--cut', e.target.value + '%'));
+['rot', 'key'].forEach(k => $('p-' + k).addEventListener('input', e => { editMeta({ [k]: +e.target.value }); schedule(); }));
+$('p-room').addEventListener('change', e => { editMeta({ room: e.target.value }); promptEdited = false; setPrompt(); showResults(); });
+$('star').addEventListener('click', () => { const it = curItem(); if (it) { editMeta({ star: !meta(it.key).star }); showResults(); } });
+$('cover').addEventListener('click', () => {
+  const it = curItem(); if (!it) return;
+  const on = !meta(it.key).cover;
+  META = Object.fromEntries(Object.entries(META).map(([k, m]) => [k, { ...m, cover: false }]));
+  editMeta({ cover: on, star: on || meta(it.key).star }); showResults();
+});
+$('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); schedule(); });
+$('nextPhoto').addEventListener('click', () => goTo(cur + 1));
+$('gptPrompt').addEventListener('input', () => { promptEdited = true; });
+$('gptGo').addEventListener('click', copyPrompt); $('gptCopy').addEventListener('click', copyPrompt);
+$('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); if (!busy && e.dataTransfer) addFiles([...e.dataTransfer.files]); });
+$('run').addEventListener('click', runAll);
+$('erOpen').addEventListener('click', openEraser); $('erReset').addEventListener('click', resetEraser);
+let armedTimer = 0;
+function disarm() { clearTimeout(armedTimer); armedTimer = 0; $('clear').textContent = 'Очистить'; }
+$('clear').addEventListener('click', () => {
+  if (armedTimer) { disarm(); clearAll(); return; }
+  $('clear').textContent = 'Точно удалить?'; armedTimer = setTimeout(disarm, CONFIRM_MS);
+});
+
+syncSettings(); syncPhoto(); setPrompt();
+Foto.db.sources().then(l => { (l || []).forEach(c => { if (!cleaned.has(c.key)) cleaned.set(c.key, c); }); if (items.length) { syncPhoto(); preview(); } }, () => { /* нет хранилища */ });
+Foto.db.all().then(list => {
+  if (!list || !list.length) return;
+  list.forEach(r => { if (!results.has(r.key)) results.set(r.key, { ...r, url: URL.createObjectURL(r.thumb) }); });
+  showResults(); syncRun(); say(`С прошлого раза сохранены готовые фото: ${list.length}. Они внизу. Новая квартира: нажмите «Очистить».`);
+}, () => { /* нет доступа к хранилищу: начинаем с пустого списка */ });
+}
+</script>
+</body>
+</html>
