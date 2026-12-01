@@ -287,13 +287,15 @@ function showResults() {
 }
 
 /* ---------- ChatGPT ---------- */
-const mkPrompt = room => `Edit this real estate listing photo (for an Exposé). Remove all personal belongings: ${roomOf(room)[3] || ANY_CLUTTER}. Fill the cleared areas with the same surface that is already there (tiles, wall, countertop, floor). Do not add anything new.
+const mkPrompt = room => `Edit the attached real estate listing photo(s) for an Exposé. Exactly ONE result image per attached photo: no variants of the same photo, no collage. If several photos are attached, they are different photos: edit each one separately, in the order attached. If you cannot finish all in one reply, stop and tell me which photo number is next; I will write "next".
+For every photo: remove all personal belongings: ${roomOf(room)[3] || ANY_CLUTTER}. Fill the cleared areas with the same surface that is already there (tiles, wall, countertop, floor). Do not add anything new.
 Keep everything else exactly the same: built-in fixtures, furniture, doors, windows, mirrors, lamps, room proportions and framing. Do not change or invent the view through the window. Do not repair or hide damage.
 Natural brightness, keep real textures, not overly white or glossy. Same aspect ratio as the original.`;
+const NEXT_PROMPT = 'Next: continue with the attached photos you have not edited yet, in order, with the same rules. Exactly one result image per photo, no variants, do not repeat photos that are already done. Tell me which photo numbers are still left.';
 let promptEdited = false;
 function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
-async function copyPrompt(text) {
-  try { await navigator.clipboard.writeText(text); say('Текст скопирован. В ChatGPT прикрепите скачанное фото и вставьте текст.'); }
+async function copyPrompt(text, done = 'Текст скопирован. В ChatGPT прикрепите скачанное фото и вставьте текст.') {
+  try { await navigator.clipboard.writeText(text); say(done); }
   catch (e) { $('dGpt').open = true; $('gptPrompt').value = text; $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); }
 }
 
@@ -318,6 +320,7 @@ $('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); 
 $('nextPhoto').addEventListener('click', () => goTo(cur + 1));
 $('gptPrompt').addEventListener('input', () => { promptEdited = true; });
 ['gptGo', 'gptCopy'].forEach(id => $(id).addEventListener('click', () => copyPrompt($('gptPrompt').value)));
+$('gptNext').addEventListener('click', () => copyPrompt(NEXT_PROMPT, 'Скопировано. Вставьте в тот же чат ChatGPT.'));
 $('dlOne').addEventListener('click', downloadOne); $('dlAll').addEventListener('click', () => saveMany(exportList()));
 $('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 document.addEventListener('dragover', e => e.preventDefault());
