@@ -54,7 +54,7 @@ details{background:var(--panel);border-radius:12px;margin:10px 0}
 summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:600;font-size:17px;display:flex;justify-content:space-between;align-items:center;min-height:52px}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"▾";color:var(--mute);transition:transform .15s}
-details[open] summary::after{transform:rotate(180deg)}
+details[open]>summary::after{transform:rotate(180deg)}
 summary small{font-weight:400;color:var(--mute);font-size:14px;margin-left:auto;margin-right:10px}
 .body{padding:0 16px 14px}
 .presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -68,6 +68,9 @@ input[type=range]{width:100%;accent-color:var(--sun);height:34px;margin:0}
 .check input{width:22px;height:22px;accent-color:var(--sun);flex:none}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.getrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}.getrow .btn{text-decoration:none;padding:0 8px}
+.sub{background:transparent;margin:0 0 10px}.sub summary{padding:6px 0;min-height:44px;font-size:15px;font-weight:400;color:var(--mute)}
+#gptPrompt{width:100%;font:15px/1.4 Onest,system-ui,sans-serif;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .two label{font-size:14px;color:var(--mute)}
 .note{font-size:14px;color:var(--mute);margin:8px 0}
@@ -79,12 +82,12 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
 .status{font-size:14px;color:var(--mute);max-width:760px;margin:0 auto 6px;min-height:0}
 .status:empty{display:none}
 .results{display:none}
-.zips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
 .thumbs figure{margin:0;background:var(--bg);border-radius:8px;overflow:hidden}
 .thumbs img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
-.thumbs figcaption{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);padding-left:6px}
-.thumbs figcaption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thumbs figcaption{font-size:12px;color:var(--mute);padding:4px 6px 0}.thumbs figcaption div{display:flex;justify-content:space-between}
+.thumbs figcaption span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thumbs a{display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:44px;color:var(--ink);font-size:14px;font-weight:600}
 .thumbs button{appearance:none;border:0;background:transparent;color:var(--ink);min-width:44px;min-height:40px;cursor:pointer;font-size:17px}
 .er{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 .erhead{display:flex;gap:8px;padding:8px 12px}.erhead #erSave{margin-left:auto}
@@ -141,6 +144,17 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
         <button class="btn sun small" id="erOpen">Убрать вещи</button>
         <button class="btn ghost small" id="erReset" hidden>Вернуть оригинал</button>
       </div>
+      <div class="getrow">
+        <button class="btn sun" id="dlOne">Скачать фото</button>
+        <a class="btn ghost" id="gptGo" href="https://chatgpt.com/" target="_blank" rel="noopener">В ChatGPT</a>
+      </div>
+      <details class="sub" id="dGpt">
+        <summary>Что написать ChatGPT</summary>
+        <p class="note"><b>1.</b> «Скачать фото». <b>2.</b> «В ChatGPT»: текст скопируется, откроется ChatGPT. <b>3.</b> Там «+», прикрепите скачанное фото, вставьте текст и отправьте. <b>4.</b> Результат добавьте сюда кнопкой «Добавить фото».</p>
+        <textarea id="gptPrompt" rows="7" aria-label="Текст для ChatGPT"></textarea>
+        <button class="btn ghost small" id="gptCopy">Только скопировать текст</button>
+        <p class="note">ChatGPT может уменьшить фото и что-то перерисовать: проверьте сантехнику, мебель, вид из окна, плитку.</p>
+      </details>
       <label class="note" for="p-room" style="display:block;margin:0 0 4px">Комната (порядок и имя файла)</label>
       <select id="p-room"></select>
       <div class="row"><label for="p-rot">Поворот <span>(+ по часовой)</span></label><input type="range" id="p-rot" min="-8" max="8" step="0.1" value="0"><output class="val" id="pv-rot">0°</output></div>
@@ -149,20 +163,6 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
         <button class="btn ghost small" id="resetPhoto">Сбросить это фото</button>
         <button class="btn ghost small" id="nextPhoto">Следующее →</button>
       </div>
-    </div>
-  </details>
-
-  <details id="dGpt">
-    <summary>Убрать вещи через ChatGPT <small id="gptName"></small></summary>
-    <div class="body">
-      <p class="note"><b>1.</b> Нажмите кнопку: промпт скопируется, откроется ChatGPT. <b>2.</b> Там «+» → прикрепите это фото из галереи (имя указано выше). <b>3.</b> Долгое нажатие в поле → «Вставить» → отправить. <b>4.</b> Сохраните результат и добавьте сюда кнопкой «Добавить фото».</p>
-      <label class="note" for="gptPrompt" style="display:block;margin:10px 0 4px">Промпт (можно поправить)</label>
-      <textarea id="gptPrompt" rows="7" style="width:100%;font:15px/1.4 Onest,system-ui,sans-serif;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:10px"></textarea>
-      <div class="btns">
-        <a class="btn sun" id="gptGo" href="https://chatgpt.com/" target="_blank" rel="noopener">Скопировать промпт и открыть ChatGPT</a>
-        <button class="btn ghost small" id="gptCopy">Только скопировать</button>
-      </div>
-      <p class="note">ChatGPT может уменьшить фото и что-то перерисовать. Проверьте: на месте ли сантехника и мебель, не изменился ли вид из окна, не «размазана» ли плитка.</p>
     </div>
   </details>
 
@@ -194,7 +194,7 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
   <details id="dHelp">
     <summary>Как пользоваться</summary>
     <div class="body">
-      <p class="note"><b>Быстро:</b> «Добавить фото» → отметьте хоть 200 → «Обработать и скачать». Стены, свет и цвет исправятся сами, архивы по 40 фото скачаются сами.</p><p class="note"><b>Для экспозе:</b> листайте миниатюры, отмечайте 15–25 лучших кнопкой «В экспозе» и выбирайте комнату. Тогда обработаются только они, с именами 01_Wohnzimmer_1.jpg. Кривой кадр поправьте ползунками, вещи уберите кнопкой «Убрать вещи»: закрасьте, отметьте, что это, и нажмите «Убрать с ИИ». Проверьте глазами; не понравилось: «Другой вариант» или «Отменить». Коврики лучше убрать до съёмки: пол под ними ИИ придумывает.</p>
+      <p class="note"><b>Быстро:</b> «Добавить фото» → отметьте хоть 200 → «Обработать и скачать». Стены, свет и цвет исправятся сами, готовые фото скачаются сами, по одному. Если Chrome спросит про несколько файлов, нажмите «Разрешить».</p><p class="note"><b>Для экспозе:</b> листайте миниатюры, отмечайте 15–25 лучших кнопкой «В экспозе» и выбирайте комнату. Тогда обработаются только они, с именами 01_Wohnzimmer_1.jpg. Кривой кадр поправьте ползунками, вещи уберите кнопкой «Убрать вещи»: закрасьте, отметьте, что это, и нажмите «Убрать с ИИ». Проверьте глазами; не понравилось: «Другой вариант» или «Отменить». Коврики лучше убрать до съёмки: пол под ними ИИ придумывает.</p>
       <p class="note">Если ничего не отмечено, обрабатываются все. Готовые фото хранятся в браузере: если вкладка закроется, они не пропадут. Фото остаются на телефоне, координаты GPS в готовые файлы не попадают. Исключение: кнопка «Убрать с ИИ» отправляет кусок фото вокруг закрашенного места на сервер Cloudflare, там он не сохраняется. Если кнопка «Добавить фото» не открывает галерею, откройте страницу в Chrome.</p>
     </div>
   </details>
@@ -202,7 +202,7 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
   <section class="results" id="results">
     <details open>
       <summary>Готовые фото <small id="sumRes"></small></summary>
-      <div class="body"><p class="note" id="staleNote" hidden></p><div class="zips" id="zips"></div><div class="thumbs" id="thumbs"></div></div>
+      <div class="body"><p class="note" id="staleNote" hidden></p><button class="btn sun" id="dlAll" style="margin-bottom:12px"></button><div class="thumbs" id="thumbs"></div></div>
     </details>
   </section>
 </div>
@@ -224,7 +224,6 @@ select{font:16px Onest,system-ui,sans-serif;min-height:44px;border-radius:10px;b
   <div class="in"><button class="btn sun" id="run" disabled>Обработать</button></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script id="core">
 /* Ядро обработки: чистые функции над пикселями, без DOM.
    Источник правды. В index.html вставляется командой: node build.mjs */
@@ -1154,7 +1153,7 @@ const ROOMS = [
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
 const ANY_CLUTTER = 'toiletries, towels, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
-const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, ZIP_PART = 40, CONFIRM_MS = 4000;
+const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
@@ -1207,9 +1206,9 @@ function syncPhoto() {
   $('star').setAttribute('aria-pressed', String(m.star)); $('star').textContent = m.star ? '★ В экспозе' : '☆ В экспозе';
   $('cover').setAttribute('aria-pressed', String(m.cover));
   ['p-rot', 'p-key', 'p-room', 'star', 'cover', 'resetPhoto', 'nextPhoto'].forEach(id => { $(id).disabled = !it; });
+  $('dlOne').disabled = !it || busy;
   $('erOpen').disabled = !it || busy; $('erReset').hidden = !it || !cleaned.has(it.key);
   $('sumPhoto').textContent = it ? `${cur + 1} из ${items.length}` : '';
-  $('gptName').textContent = it ? it.file.name : '';
   [...$('strip').children].forEach((b, j) => {
     const q = meta(items[j].key);
     b.classList.toggle('sel', j === cur); b.classList.toggle('edited', !!(q.rot || q.key)); b.classList.toggle('star', q.star);
@@ -1321,7 +1320,7 @@ async function processOne(it) {
 }
 function setBusy(on) {
   busy = on;
-  ['pickInput', 'clear', 'size', 'q', 'straighten', 'force', 'erOpen', 'erReset'].forEach(id => { $(id).disabled = on; });
+  ['pickInput', 'clear', 'size', 'q', 'straighten', 'force', 'erOpen', 'erReset', 'dlOne'].forEach(id => { $(id).disabled = on; });
   document.querySelectorAll('#sliders input, #presets button').forEach(e => { e.disabled = on; });
 }
 async function runAll() {
@@ -1341,7 +1340,7 @@ async function runAll() {
   setBusy(false);
   say((stopAsked ? `Остановлено, готово: ${done - bad}.` : `Готово: ${done - bad}.`) + (bad ? ` Не открылись: ${bad}.` : '') + (persisted ? '' : ' Память браузера недоступна, скачайте сейчас.'));
   showResults(); syncRun();
-  if (!stopAsked) await autoDownload();
+  if (!stopAsked) await autoDownload(new Set(list.map(i => i.key)));
   if (!stopAsked) $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 
@@ -1371,44 +1370,49 @@ async function saveFile(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Сохранено: ' + name);
 }
-async function saveZip(list, name, btn) {
-  if (typeof JSZip === 'undefined') { say('ZIP не загрузился (нет сети?). Скачивайте по одному.'); return; }
-  btn.disabled = true; say('Собираю архив…');
+let downloading = false;
+async function saveMany(list, before = '') {
+  if (downloading || !list.length) return;
+  downloading = true; $('dlAll').disabled = true;
   try {
-    const zip = new JSZip(); list.forEach(r => zip.file(r.out, r.blob));
-    await saveFile(name, await zip.generateAsync({ type: 'blob', compression: 'STORE' }));
-  } catch (e) { say('Архив не собрался: не хватило памяти. Скачивайте по одному.'); } finally { btn.disabled = false; }
+    for (const [i, r] of list.entries()) {
+      await saveFile(r.out, r.blob);
+      say(`Скачиваю ${i + 1} из ${list.length}…`);
+      if (i + 1 < list.length) await new Promise(ok => setTimeout(ok, DL_PAUSE));
+    }
+    say(`${before} Скачано: ${list.length}.${list.length > 1 ? ' Chrome спросит про несколько файлов: «Разрешить».' : ''}`.trim());
+  } finally { downloading = false; $('dlAll').disabled = false; }
 }
-const zipName = (a, z, parts) => parts > 1 ? `expose_${a + 1}-${z}.zip` : 'expose.zip';
-/* вне артефакта архивы скачиваются сами; в артефакте нужно подтверждение на каждый файл, поэтому там кнопки */
-async function autoDownload() {
-  if (window.claude) return;
-  const list = exportList(), parts = Math.ceil(list.length / ZIP_PART), summary = $('status').textContent;
-  for (let p = 0; p < parts; p++) {
-    const a = p * ZIP_PART, z = Math.min(list.length, a + ZIP_PART);
-    await saveZip(list.slice(a, z), zipName(a, z, parts), $('zips').children[p]);
-    await new Promise(r => setTimeout(r, 800));
+/* вне артефакта готовые фото скачиваются сами; в артефакте каждый файл надо подтверждать, поэтому там только кнопка */
+const autoDownload = async keys => { if (!window.claude) await saveMany(exportList().filter(r => keys.has(r.key)), $('status').textContent); };
+async function downloadOne() {
+  const it = curItem(); if (!it || busy) return;
+  const ready = results.get(it.key);
+  if (!ready || ready.sig !== sig(it.key)) {
+    setBusy(true); $('run').disabled = true; say('Обрабатываю это фото…');
+    let ok = true;
+    try { await processOne(it); } catch (e) { ok = false; }
+    setBusy(false); showResults(); syncPhoto();
+    if (!ok) { say('Это фото не открылось.'); return; }
   }
-  say(`${summary} Архивов скачано: ${parts}. Если Chrome спросит про несколько файлов, нажмите «Разрешить».`);
-}
-function zipButton(list, p, parts) {
-  const a = p * ZIP_PART, z = Math.min(list.length, a + ZIP_PART), b = document.createElement('button');
-  b.className = 'btn sun'; b.textContent = parts > 1 ? `ZIP: фото ${a + 1}–${z}` : `Скачать ZIP (${list.length})`;
-  b.addEventListener('click', () => saveZip(list.slice(a, z), zipName(a, z, parts), b));
-  return b;
+  const named = exportList().find(r => r.key === it.key);
+  await saveFile(named ? named.out : it.file.name.replace(/\.[^.]+$/, '') + '_fertig.jpg', results.get(it.key).blob);
 }
 function resultFigure(r) {
-  const [fig, img, cap, sp, btn] = ['figure', 'img', 'figcaption', 'span', 'button'].map(t => document.createElement(t));
-  img.alt = ''; img.loading = 'lazy'; img.src = r.url; sp.textContent = r.out; btn.textContent = '⬇'; btn.setAttribute('aria-label', 'Скачать ' + r.out);
-  btn.addEventListener('click', () => saveFile(r.out, r.blob)); cap.append(sp, btn); fig.append(img, cap);
+  const [fig, img, cap, sp, row, btn, gpt] = ['figure', 'img', 'figcaption', 'span', 'div', 'button', 'a'].map(t => document.createElement(t));
+  img.alt = ''; img.loading = 'lazy'; img.src = r.url; sp.textContent = r.out;
+  btn.textContent = '⬇'; btn.setAttribute('aria-label', 'Скачать ' + r.out); btn.addEventListener('click', () => saveFile(r.out, r.blob));
+  Object.assign(gpt, { textContent: 'GPT', href: 'https://chatgpt.com/', target: '_blank', rel: 'noopener' }); gpt.setAttribute('aria-label', 'Скопировать текст и открыть ChatGPT: ' + r.out);
+  gpt.addEventListener('click', () => copyPrompt(mkPrompt(meta(r.key).room)));
+  row.append(btn, gpt); cap.append(sp, row); fig.append(img, cap);
   return fig;
 }
 function showResults() {
-  const list = exportList(), stale = list.filter(r => r.stale).length, parts = Math.ceil(list.length / ZIP_PART);
+  const list = exportList(), stale = list.filter(r => r.stale).length;
   $('results').style.display = list.length ? 'block' : 'none';
   $('sumRes').textContent = `${list.length} шт.`;
   $('staleNote').hidden = !stale; $('staleNote').textContent = `Изменены после обработки: ${stale}. Нажмите «Обработать» ещё раз.`;
-  $('zips').replaceChildren(...Array.from({ length: parts }, (_, p) => zipButton(list, p, parts)));
+  $('dlAll').textContent = `Скачать все фото (${list.length})`;
   $('thumbs').replaceChildren(...list.map(resultFigure));
 }
 
@@ -1418,7 +1422,10 @@ Keep everything else exactly the same: built-in fixtures, furniture, doors, wind
 Natural brightness, keep real textures, not overly white or glossy. Same aspect ratio as the original.`;
 let promptEdited = false;
 function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
-async function copyPrompt() { try { await navigator.clipboard.writeText($('gptPrompt').value); say('Промпт скопирован. Вставьте его в ChatGPT.'); } catch (e) { $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); } }
+async function copyPrompt(text) {
+  try { await navigator.clipboard.writeText(text); say('Текст скопирован. В ChatGPT прикрепите скачанное фото и вставьте текст.'); }
+  catch (e) { $('dGpt').open = true; $('gptPrompt').value = text; $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); }
+}
 
 /* ---------- События ---------- */
 DEFS.forEach(([k]) => $('s-' + k).addEventListener('input', e => change({ [k]: +e.target.value, preset: '' })));
@@ -1440,7 +1447,8 @@ $('cover').addEventListener('click', () => {
 $('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); schedule(); });
 $('nextPhoto').addEventListener('click', () => goTo(cur + 1));
 $('gptPrompt').addEventListener('input', () => { promptEdited = true; });
-$('gptGo').addEventListener('click', copyPrompt); $('gptCopy').addEventListener('click', copyPrompt);
+['gptGo', 'gptCopy'].forEach(id => $(id).addEventListener('click', () => copyPrompt($('gptPrompt').value)));
+$('dlOne').addEventListener('click', downloadOne); $('dlAll').addEventListener('click', () => saveMany(exportList()));
 $('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); if (!busy && e.dataTransfer) addFiles([...e.dataTransfer.files]); });

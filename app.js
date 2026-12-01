@@ -23,7 +23,7 @@ const ROOMS = [
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
 const ANY_CLUTTER = 'toiletries, towels, clothes, bags, shoes, cables, papers, personal photos, dishes and small clutter';
-const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, ZIP_PART = 40, CONFIRM_MS = 4000;
+const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const PHOTO_UI = ['before', 'after', 'divider', 'tagL', 'tagR', 'wipe'];
 const roomOf = id => ROOMS.find(r => r[0] === id) || ROOMS[0];
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
@@ -76,9 +76,9 @@ function syncPhoto() {
   $('star').setAttribute('aria-pressed', String(m.star)); $('star').textContent = m.star ? '★ В экспозе' : '☆ В экспозе';
   $('cover').setAttribute('aria-pressed', String(m.cover));
   ['p-rot', 'p-key', 'p-room', 'star', 'cover', 'resetPhoto', 'nextPhoto'].forEach(id => { $(id).disabled = !it; });
+  $('dlOne').disabled = !it || busy;
   $('erOpen').disabled = !it || busy; $('erReset').hidden = !it || !cleaned.has(it.key);
   $('sumPhoto').textContent = it ? `${cur + 1} из ${items.length}` : '';
-  $('gptName').textContent = it ? it.file.name : '';
   [...$('strip').children].forEach((b, j) => {
     const q = meta(items[j].key);
     b.classList.toggle('sel', j === cur); b.classList.toggle('edited', !!(q.rot || q.key)); b.classList.toggle('star', q.star);
@@ -190,7 +190,7 @@ async function processOne(it) {
 }
 function setBusy(on) {
   busy = on;
-  ['pickInput', 'clear', 'size', 'q', 'straighten', 'force', 'erOpen', 'erReset'].forEach(id => { $(id).disabled = on; });
+  ['pickInput', 'clear', 'size', 'q', 'straighten', 'force', 'erOpen', 'erReset', 'dlOne'].forEach(id => { $(id).disabled = on; });
   document.querySelectorAll('#sliders input, #presets button').forEach(e => { e.disabled = on; });
 }
 async function runAll() {
@@ -210,7 +210,7 @@ async function runAll() {
   setBusy(false);
   say((stopAsked ? `Остановлено, готово: ${done - bad}.` : `Готово: ${done - bad}.`) + (bad ? ` Не открылись: ${bad}.` : '') + (persisted ? '' : ' Память браузера недоступна, скачайте сейчас.'));
   showResults(); syncRun();
-  if (!stopAsked) await autoDownload();
+  if (!stopAsked) await autoDownload(new Set(list.map(i => i.key)));
   if (!stopAsked) $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 
@@ -240,44 +240,49 @@ async function saveFile(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Сохранено: ' + name);
 }
-async function saveZip(list, name, btn) {
-  if (typeof JSZip === 'undefined') { say('ZIP не загрузился (нет сети?). Скачивайте по одному.'); return; }
-  btn.disabled = true; say('Собираю архив…');
+let downloading = false;
+async function saveMany(list, before = '') {
+  if (downloading || !list.length) return;
+  downloading = true; $('dlAll').disabled = true;
   try {
-    const zip = new JSZip(); list.forEach(r => zip.file(r.out, r.blob));
-    await saveFile(name, await zip.generateAsync({ type: 'blob', compression: 'STORE' }));
-  } catch (e) { say('Архив не собрался: не хватило памяти. Скачивайте по одному.'); } finally { btn.disabled = false; }
+    for (const [i, r] of list.entries()) {
+      await saveFile(r.out, r.blob);
+      say(`Скачиваю ${i + 1} из ${list.length}…`);
+      if (i + 1 < list.length) await new Promise(ok => setTimeout(ok, DL_PAUSE));
+    }
+    say(`${before} Скачано: ${list.length}.${list.length > 1 ? ' Chrome спросит про несколько файлов: «Разрешить».' : ''}`.trim());
+  } finally { downloading = false; $('dlAll').disabled = false; }
 }
-const zipName = (a, z, parts) => parts > 1 ? `expose_${a + 1}-${z}.zip` : 'expose.zip';
-/* вне артефакта архивы скачиваются сами; в артефакте нужно подтверждение на каждый файл, поэтому там кнопки */
-async function autoDownload() {
-  if (window.claude) return;
-  const list = exportList(), parts = Math.ceil(list.length / ZIP_PART), summary = $('status').textContent;
-  for (let p = 0; p < parts; p++) {
-    const a = p * ZIP_PART, z = Math.min(list.length, a + ZIP_PART);
-    await saveZip(list.slice(a, z), zipName(a, z, parts), $('zips').children[p]);
-    await new Promise(r => setTimeout(r, 800));
+/* вне артефакта готовые фото скачиваются сами; в артефакте каждый файл надо подтверждать, поэтому там только кнопка */
+const autoDownload = async keys => { if (!window.claude) await saveMany(exportList().filter(r => keys.has(r.key)), $('status').textContent); };
+async function downloadOne() {
+  const it = curItem(); if (!it || busy) return;
+  const ready = results.get(it.key);
+  if (!ready || ready.sig !== sig(it.key)) {
+    setBusy(true); $('run').disabled = true; say('Обрабатываю это фото…');
+    let ok = true;
+    try { await processOne(it); } catch (e) { ok = false; }
+    setBusy(false); showResults(); syncPhoto();
+    if (!ok) { say('Это фото не открылось.'); return; }
   }
-  say(`${summary} Архивов скачано: ${parts}. Если Chrome спросит про несколько файлов, нажмите «Разрешить».`);
-}
-function zipButton(list, p, parts) {
-  const a = p * ZIP_PART, z = Math.min(list.length, a + ZIP_PART), b = document.createElement('button');
-  b.className = 'btn sun'; b.textContent = parts > 1 ? `ZIP: фото ${a + 1}–${z}` : `Скачать ZIP (${list.length})`;
-  b.addEventListener('click', () => saveZip(list.slice(a, z), zipName(a, z, parts), b));
-  return b;
+  const named = exportList().find(r => r.key === it.key);
+  await saveFile(named ? named.out : it.file.name.replace(/\.[^.]+$/, '') + '_fertig.jpg', results.get(it.key).blob);
 }
 function resultFigure(r) {
-  const [fig, img, cap, sp, btn] = ['figure', 'img', 'figcaption', 'span', 'button'].map(t => document.createElement(t));
-  img.alt = ''; img.loading = 'lazy'; img.src = r.url; sp.textContent = r.out; btn.textContent = '⬇'; btn.setAttribute('aria-label', 'Скачать ' + r.out);
-  btn.addEventListener('click', () => saveFile(r.out, r.blob)); cap.append(sp, btn); fig.append(img, cap);
+  const [fig, img, cap, sp, row, btn, gpt] = ['figure', 'img', 'figcaption', 'span', 'div', 'button', 'a'].map(t => document.createElement(t));
+  img.alt = ''; img.loading = 'lazy'; img.src = r.url; sp.textContent = r.out;
+  btn.textContent = '⬇'; btn.setAttribute('aria-label', 'Скачать ' + r.out); btn.addEventListener('click', () => saveFile(r.out, r.blob));
+  Object.assign(gpt, { textContent: 'GPT', href: 'https://chatgpt.com/', target: '_blank', rel: 'noopener' }); gpt.setAttribute('aria-label', 'Скопировать текст и открыть ChatGPT: ' + r.out);
+  gpt.addEventListener('click', () => copyPrompt(mkPrompt(meta(r.key).room)));
+  row.append(btn, gpt); cap.append(sp, row); fig.append(img, cap);
   return fig;
 }
 function showResults() {
-  const list = exportList(), stale = list.filter(r => r.stale).length, parts = Math.ceil(list.length / ZIP_PART);
+  const list = exportList(), stale = list.filter(r => r.stale).length;
   $('results').style.display = list.length ? 'block' : 'none';
   $('sumRes').textContent = `${list.length} шт.`;
   $('staleNote').hidden = !stale; $('staleNote').textContent = `Изменены после обработки: ${stale}. Нажмите «Обработать» ещё раз.`;
-  $('zips').replaceChildren(...Array.from({ length: parts }, (_, p) => zipButton(list, p, parts)));
+  $('dlAll').textContent = `Скачать все фото (${list.length})`;
   $('thumbs').replaceChildren(...list.map(resultFigure));
 }
 
@@ -287,7 +292,10 @@ Keep everything else exactly the same: built-in fixtures, furniture, doors, wind
 Natural brightness, keep real textures, not overly white or glossy. Same aspect ratio as the original.`;
 let promptEdited = false;
 function setPrompt() { const it = curItem(); if (!promptEdited) $('gptPrompt').value = mkPrompt(it ? meta(it.key).room : ''); }
-async function copyPrompt() { try { await navigator.clipboard.writeText($('gptPrompt').value); say('Промпт скопирован. Вставьте его в ChatGPT.'); } catch (e) { $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); } }
+async function copyPrompt(text) {
+  try { await navigator.clipboard.writeText(text); say('Текст скопирован. В ChatGPT прикрепите скачанное фото и вставьте текст.'); }
+  catch (e) { $('dGpt').open = true; $('gptPrompt').value = text; $('gptPrompt').select(); say('Не скопировалось: текст выделен, скопируйте вручную.'); }
+}
 
 /* ---------- События ---------- */
 DEFS.forEach(([k]) => $('s-' + k).addEventListener('input', e => change({ [k]: +e.target.value, preset: '' })));
@@ -309,7 +317,8 @@ $('cover').addEventListener('click', () => {
 $('resetPhoto').addEventListener('click', () => { editMeta({ rot: 0, key: 0 }); schedule(); });
 $('nextPhoto').addEventListener('click', () => goTo(cur + 1));
 $('gptPrompt').addEventListener('input', () => { promptEdited = true; });
-$('gptGo').addEventListener('click', copyPrompt); $('gptCopy').addEventListener('click', copyPrompt);
+['gptGo', 'gptCopy'].forEach(id => $(id).addEventListener('click', () => copyPrompt($('gptPrompt').value)));
+$('dlOne').addEventListener('click', downloadOne); $('dlAll').addEventListener('click', () => saveMany(exportList()));
 $('pickInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); if (!busy && e.dataTransfer) addFiles([...e.dataTransfer.files]); });
