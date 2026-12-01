@@ -64,7 +64,7 @@ function syncRun() {
   if (busy) return;
   const p = pending(), n = starredItems().length;
   $('run').disabled = !p.length;
-  $('run').textContent = !items.length ? 'Обработать' : !p.length ? 'Всё обработано' : `Обработать и скачать${n ? ' отмеченные' : ''} (${p.length})`;
+  $('run').textContent = !items.length ? 'Обработать' : !p.length ? 'Всё обработано' : `Обработать${n ? ' отмеченные' : ''} (${p.length})`;
   $('count').textContent = !items.length ? 'Фото не выбраны' : `${items.length} фото` + (n ? `, ★ ${n}` : '');
   $('clear').hidden = !items.length && !results.size;
 }
@@ -208,9 +208,8 @@ async function runAll() {
   if (lock) lock.release();
   $('bar').style.width = done / list.length * 100 + '%';
   setBusy(false);
-  say((stopAsked ? `Остановлено, готово: ${done - bad}.` : `Готово: ${done - bad}.`) + (bad ? ` Не открылись: ${bad}.` : '') + (persisted ? '' : ' Память браузера недоступна, скачайте сейчас.'));
+  say((stopAsked ? `Остановлено, готово: ${done - bad}.` : `Готово: ${done - bad}. Скачайте нужные по одному (⬇) или «Скачать все фото».`) + (bad ? ` Не открылись: ${bad}.` : '') + (persisted ? '' : ' Память браузера недоступна, скачайте сейчас.'));
   showResults(); syncRun();
-  if (!stopAsked) await autoDownload(new Set(list.map(i => i.key)));
   if (!stopAsked) $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 
@@ -253,8 +252,6 @@ async function saveMany(list, before = '') {
     say(`${before} Скачано: ${list.length}.${list.length > 1 ? ' Если браузер спросит про несколько файлов, нажмите «Разрешить».' : ''}`.trim());
   } finally { downloading = false; $('dlAll').disabled = false; }
 }
-/* вне артефакта готовые фото скачиваются сами; в артефакте каждый файл надо подтверждать, поэтому там только кнопка */
-const autoDownload = async keys => { if (!window.claude) await saveMany(exportList().filter(r => keys.has(r.key)), $('status').textContent); };
 async function downloadOne() {
   const it = curItem(); if (!it || busy) return;
   const ready = results.get(it.key);
