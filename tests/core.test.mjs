@@ -5,10 +5,10 @@ const Core = new Function(readFileSync(new URL('../core.js', import.meta.url), '
 
 const W = 640, H = 480;
 function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const ROOM_RECTS = [[-.55, -.1, -.3, .5, 120], [-.1, -.35, .25, .1, 240], [.0, -.35, .015, .1, 150], [.4, -.3, .62, .5, 95], [-.9, -.6, -.62, .6, 170], [.7, -.6, .72, .6, 110]];
 /* Стена с дверью, окном и рамами, снятая камерой с заданным наклоном */
-function room(roll, pitch, { cast = [1, 1, 1], clutter = 0, seed = 7, f35 = 26 } = {}) {
+function room(roll, pitch, { cast = [1, 1, 1], clutter = 0, seed = 7, f35 = 26, rects = ROOM_RECTS } = {}) {
   const f = Core.focalPx(W, H, f35), M = Core.uprightRotation(roll, pitch), d = new Uint8ClampedArray(W * H * 4), rnd = rng(seed);
-  const rects = [[-.55, -.1, -.3, .5, 120], [-.1, -.35, .25, .1, 240], [.0, -.35, .015, .1, 150], [.4, -.3, .62, .5, 95], [-.9, -.6, -.62, .6, 170], [.7, -.6, .72, .6, 110]];
   const tex = (X, Y) => { let v = Y > .45 ? 140 : 205; for (const [a, b, c, e, g] of rects) if (X > a && X < c && Y > b && Y < e) v = g; return v; };
   const lines = Array.from({ length: clutter }, () => [rnd() * W, rnd() * H, (rnd() - .5) * 1.2, 40 + rnd() * 120]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -29,6 +29,18 @@ for (const [r, p] of [[0, 0], [2, 0], [-3, 0], [0, 6], [0, -8], [2.5, 7], [-4, -
     const t = Core.estimateTilt(room(r, p), W, H, 26);
     assert.ok(Math.abs(t.roll - r) < .5 && Math.abs(t.pitch - p) < 1, JSON.stringify(t));
   });
+test('камера смотрит круто вниз: сходящиеся стены не принимаются за завал горизонта', () => {
+  /* лестница сверху: левая стена идёт под 5°, правая круче 8°, настоящий наклон горизонта равен нулю */
+  const scenes = [
+    [-45, [[-.10, -2, .40, 2, 110], [-.14, -2, -.10, 2, 60]]],
+    [-38, [[-.15, -2, .6, 2, 90]]],
+    [-38, [[-.08, -2, .5, 2, 100], [-.2, -2, -.08, 2, 150]]],
+  ];
+  for (const [pitch, rects] of scenes) {
+    const t = Core.estimateTilt(room(0, pitch, { rects }), W, H, 26);
+    assert.ok(Math.abs(t.roll) < 1 && Math.abs(t.pitch) < 1, `pitch=${pitch}: ${JSON.stringify(t)}`);
+  }
+});
 test('косой мусор в кадре не сбивает оценку', () => {
   for (let seed = 1; seed < 6; seed++) {
     const t = Core.estimateTilt(room(2, 5, { clutter: 25, seed }), W, H, 26);

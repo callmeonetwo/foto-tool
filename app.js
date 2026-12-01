@@ -113,7 +113,7 @@ function tiltText(r) {
   const { roll, pitch } = r.auto, p = [];
   if (Math.abs(roll) > .1) p.push(`наклон ${Math.abs(roll).toFixed(1)}°`);
   if (Math.abs(pitch) > .1) p.push(`стены ${Math.abs(pitch).toFixed(1)}°`);
-  if (!p.length) return r.auto.support ? 'уже ровно' : 'линий не видно: проверьте сами';
+  if (!p.length) return r.auto.support ? 'уже ровно' : 'авто не уверено: поправьте «Поворот» сами';
   return `исправлено: ${p.join(', ')}` + (r.strength < .99 ? ' (частично, иначе срежет кадр)' : '');
 }
 function goTo(i) {

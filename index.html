@@ -240,6 +240,8 @@ const Core = (() => {
   const DEG = Math.PI / 180;
   const MAX_ROLL = 8, MAX_PITCH = 16;      // градусы: больше — считаем, что так задумано
   const MIN_KEEP = 0.62;                   // минимум площади кадра после кропа
+  const MIN_SPREAD = 0.12;                 // доля ширины кадра между линиями: соседние линии не отличают завал от схождения
+  const MIN_SHARE = 0.35;                  // доля длины линий, согласных с найденным наклоном; меньше — не крутим
   const CLARITY = .18;                     // лёгкий локальный контраст
   const NOISE_MAX = .0008;                 // потолок шумоподавления, чтобы не съесть швы плитки
   const DEFAULT_F35 = 26;                  // основная камера телефона
@@ -352,11 +354,11 @@ const Core = (() => {
     const f = focalPx(w, h, f35), none = { roll: 0, pitch: 0, support: 0 };
     const segs = findSegments(d, w, h).map(s => ({ ...s, X: s.x - w / 2, Y: s.y - h / 2 }));
     if (segs.length < 3) return none;
-    const TOL = .02;
+    const TOL = .02, all = segs.reduce((t, s) => t + s.len, 0);
     const top = segs.slice(0, 60);
     let best = null, bestScore = 0;
     for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) {
-      if (Math.abs(top[i].X - top[j].X) < w * .12) continue;
+      if (Math.abs(top[i].X - top[j].X) < w * MIN_SPREAD) continue;
       const m = solve2([top[i], top[j]], f, [1, 1]);
       if (!m || !plausible(m)) continue;
       let sc = 0;
@@ -364,7 +366,8 @@ const Core = (() => {
       sc *= 1 - .25 * Math.hypot(m.a, m.c);
       if (sc > bestScore) { bestScore = sc; best = m; }
     }
-    if (!best || bestScore < h * .5) return rollOnly(segs, h);
+    /* мало линий или они спорят друг с другом (лестница сверху, скошенные стены): лучше не трогать, чем завалить кадр */
+    if (!best || bestScore < h * .5 || bestScore < all * MIN_SHARE) return rollOnly(segs, w, h, all);
     for (let it = 0; it < 6; it++) {
       const wts = segs.map(s => { const e = (predicted(s, f, best.a, best.c) - s.k) / TOL; return Math.abs(e) < 1.5 ? s.len / (1 + e * e * 4) : 0; });
       const n = solve2(segs, f, wts);
@@ -375,13 +378,18 @@ const Core = (() => {
     return { roll, pitch, support: bestScore / h };
   }
   const plausible = m => Math.abs(m.a) < Math.tan(MAX_ROLL * DEG) && Math.abs(m.c) < Math.tan(MAX_PITCH * DEG);
-  function rollOnly(segs, h) {
-    let sw = 0, sk = 0, sl = 0;
+  /* Запасной путь, когда точка схода не нашлась: общий наклон почти параллельных вертикалей.
+     Крутим, только если согласных линий больше половины от ВСЕХ найденных (включая крутые) и они
+     разнесены по ширине кадра. Если камера смотрит круто вниз или вверх, стены расходятся веером,
+     и пучок линий у одной стены не означает завал горизонта. */
+  function rollOnly(segs, w, h, all) {
+    const none = { roll: 0, pitch: 0, support: 0 };
     const ks = segs.filter(s => Math.abs(s.k) < Math.tan(MAX_ROLL * DEG)).sort((p, q) => p.k - q.k);
-    if (ks.length < 3) return { roll: 0, pitch: 0, support: 0 };
-    const med = ks[ks.length >> 1].k;
-    for (const s of ks) { sl += s.len; if (Math.abs(s.k - med) < .03) { sw += s.len; sk += s.k * s.len; } }
-    if (sw < h * .5 || sw < sl * .5) return { roll: 0, pitch: 0, support: 0 };
+    if (ks.length < 3) return none;
+    const med = ks[ks.length >> 1].k, agree = ks.filter(s => Math.abs(s.k - med) < .03);
+    const sw = agree.reduce((t, s) => t + s.len, 0), sk = agree.reduce((t, s) => t + s.k * s.len, 0);
+    const xs = agree.map(s => s.x), spread = Math.max(...xs) - Math.min(...xs);
+    if (sw < h * .5 || sw < all * .5 || spread < w * MIN_SPREAD) return none;
     return { roll: -Math.atan(sk / sw) / DEG, pitch: 0, support: sw / h };
   }
   const focalPx = (w, h, f35) => (f35 || DEFAULT_F35) / 36 * Math.max(w, h);
@@ -1323,7 +1331,7 @@ function tiltText(r) {
   const { roll, pitch } = r.auto, p = [];
   if (Math.abs(roll) > .1) p.push(`наклон ${Math.abs(roll).toFixed(1)}°`);
   if (Math.abs(pitch) > .1) p.push(`стены ${Math.abs(pitch).toFixed(1)}°`);
-  if (!p.length) return r.auto.support ? 'уже ровно' : 'линий не видно: проверьте сами';
+  if (!p.length) return r.auto.support ? 'уже ровно' : 'авто не уверено: поправьте «Поворот» сами';
   return `исправлено: ${p.join(', ')}` + (r.strength < .99 ? ' (частично, иначе срежет кадр)' : '');
 }
 function goTo(i) {
