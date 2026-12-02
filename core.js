@@ -8,7 +8,11 @@ const Core = (() => {
   const MIN_SHARE = 0.35;                  // доля длины линий, согласных с найденным наклоном; меньше — не крутим
   const CLARITY = .18;                     // лёгкий локальный контраст
   const NOISE_MAX = .0008;                 // потолок шумоподавления, чтобы не съесть швы плитки
-  const DEFAULT_F35 = 26;                  // основная камера телефона
+  const SHARP_MAX = 3;                     // усиление мелких деталей при «Резкости» 100
+  const SHARP_FLOOR = .02;                 // перепад яркости, ниже которого это шум или блоки JPEG
+  const SHARP_LIMIT = .06;                 // потолок добавки у контрастного края: без каёмок
+  const SHARP_SIDE = 1200;                 // на каждые столько пикселей длинной стороны радиус растёт на 1
+  const DEFAULT_F35 = 26;                 // основная камера телефона
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ---------- EXIF: фокусное в 35 мм (0xA405) ---------- */
@@ -335,8 +339,10 @@ const Core = (() => {
   }
   function tone(d, W, H, o) {
     const wb = whiteBalance(d), f = o.wb / 100;
-    const gr = (1 + (wb[0] - 1) * f) * (1 + o.temp / 200), gb = (1 + (wb[2] - 1) * f) * (1 - o.temp / 200);
+    const gr = 1 + (wb[0] - 1) * f, gb = 1 + (wb[2] - 1) * f;
     const nl = 1 / (.299 * gr + .587 + .114 * gb), R = gr * nl, G = nl, B = gb * nl;
+    // «Холод ↔ тепло» — выбор человека: ложится на весь кадр после автобаланса, мимо защиты окон и доводки белого
+    const tr = 1 + o.temp / 200, tb = 1 - o.temp / 200, tn = o.temp ? 1 / (.299 * tr + .587 + .114 * tb) : 1, TR = tr * tn, TG = tn, TB = tb * tn;
     const lm = lightMap(d, W, H), lut = buildCurve(levels(lm.Y), o), sat = 1 + o.sat / 100;
     const sx = lm.w / W, sy = lm.h / H;
     for (let y = 0, i = 0; y < H; y++) {
@@ -360,8 +366,25 @@ const Core = (() => {
         const top = Math.max(r, g, b), ch = top > 1 ? (top - Math.min(r, g, b)) / top : 0, cq = clamp((ch - .045) / .11, 0, 1);
         const pure = 1 - f * .85 * (1 - cq * cq * (3 - 2 * cq));
         const s = sat * pure * (1 - keepWhite) * (mx > 0 && mx < 24 ? mx / 24 : 1);
-        d[i] = Yn + (r - Yn) * s; d[i + 1] = Yn + (g - Yn) * s; d[i + 2] = Yn + (b - Yn) * s;
+        d[i] = (Yn + (r - Yn) * s) * TR; d[i + 1] = (Yn + (g - Yn) * s) * TG; d[i + 2] = (Yn + (b - Yn) * s) * TB;
       }
+    }
+    return d;
+  }
+
+  /* ---------- Резкость: нерезкая маска по яркости ----------
+     Перепады слабее SHARP_FLOOR (шум, блоки JPEG) не трогаются, добавка у края не больше SHARP_LIMIT: без каёмок.
+     Радиус растёт с размером кадра, чтобы превью и готовое фото выглядели одинаково. */
+  function sharpen(d, W, H, amount) {
+    if (!(amount > 0)) return d;
+    const n = W * H, Y = new Float32Array(n), r = Math.max(1, Math.round(Math.max(W, H) / SHARP_SIDE));
+    for (let i = 0, j = 0; j < n; i += 4, j++) Y[j] = (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) / 255;
+    const soft = boxBlur(boxBlur(Y, W, H, r), W, H, r);
+    for (let i = 0, j = 0; j < n; i += 4, j++) {
+      const det = Y[j] - soft[j], over = Math.abs(det) - SHARP_FLOOR;
+      if (over <= 0) continue;
+      const push = amount * over, dy = (det < 0 ? -255 : 255) * push / (1 + push / SHARP_LIMIT);
+      d[i] += dy; d[i + 1] += dy; d[i + 2] += dy;
     }
     return d;
   }
@@ -383,7 +406,8 @@ const Core = (() => {
     const moving = geo && geo.strength, px = moving ? warp(d, W, H, geo) : d, { w, h } = moving ? outSize(W, H, geo.rect) : { w: W, h: H };
     if (o.clean !== false) denoise(px, w, h);
     tone(px, w, h, o);
+    sharpen(px, w, h, (o.sharp || 0) / 100 * SHARP_MAX);
     return { px, w, h, strength: geo ? geo.strength : 1, keep: geo ? geo.rect.w * geo.rect.h / (W * H) : 1 };
   }
-  return { readF35, findSegments, estimateTilt, analyze, planGeometry, outSize, warp, whiteBalance, denoise, tone, process, focalPx, uprightRotation };
+  return { readF35, findSegments, estimateTilt, analyze, planGeometry, outSize, warp, whiteBalance, denoise, tone, sharpen, process, focalPx, uprightRotation };
 })();

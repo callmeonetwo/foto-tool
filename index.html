@@ -244,7 +244,11 @@ const Core = (() => {
   const MIN_SHARE = 0.35;                  // доля длины линий, согласных с найденным наклоном; меньше — не крутим
   const CLARITY = .18;                     // лёгкий локальный контраст
   const NOISE_MAX = .0008;                 // потолок шумоподавления, чтобы не съесть швы плитки
-  const DEFAULT_F35 = 26;                  // основная камера телефона
+  const SHARP_MAX = 3;                     // усиление мелких деталей при «Резкости» 100
+  const SHARP_FLOOR = .02;                 // перепад яркости, ниже которого это шум или блоки JPEG
+  const SHARP_LIMIT = .06;                 // потолок добавки у контрастного края: без каёмок
+  const SHARP_SIDE = 1200;                 // на каждые столько пикселей длинной стороны радиус растёт на 1
+  const DEFAULT_F35 = 26;                 // основная камера телефона
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ---------- EXIF: фокусное в 35 мм (0xA405) ---------- */
@@ -571,8 +575,10 @@ const Core = (() => {
   }
   function tone(d, W, H, o) {
     const wb = whiteBalance(d), f = o.wb / 100;
-    const gr = (1 + (wb[0] - 1) * f) * (1 + o.temp / 200), gb = (1 + (wb[2] - 1) * f) * (1 - o.temp / 200);
+    const gr = 1 + (wb[0] - 1) * f, gb = 1 + (wb[2] - 1) * f;
     const nl = 1 / (.299 * gr + .587 + .114 * gb), R = gr * nl, G = nl, B = gb * nl;
+    // «Холод ↔ тепло» — выбор человека: ложится на весь кадр после автобаланса, мимо защиты окон и доводки белого
+    const tr = 1 + o.temp / 200, tb = 1 - o.temp / 200, tn = o.temp ? 1 / (.299 * tr + .587 + .114 * tb) : 1, TR = tr * tn, TG = tn, TB = tb * tn;
     const lm = lightMap(d, W, H), lut = buildCurve(levels(lm.Y), o), sat = 1 + o.sat / 100;
     const sx = lm.w / W, sy = lm.h / H;
     for (let y = 0, i = 0; y < H; y++) {
@@ -596,8 +602,25 @@ const Core = (() => {
         const top = Math.max(r, g, b), ch = top > 1 ? (top - Math.min(r, g, b)) / top : 0, cq = clamp((ch - .045) / .11, 0, 1);
         const pure = 1 - f * .85 * (1 - cq * cq * (3 - 2 * cq));
         const s = sat * pure * (1 - keepWhite) * (mx > 0 && mx < 24 ? mx / 24 : 1);
-        d[i] = Yn + (r - Yn) * s; d[i + 1] = Yn + (g - Yn) * s; d[i + 2] = Yn + (b - Yn) * s;
+        d[i] = (Yn + (r - Yn) * s) * TR; d[i + 1] = (Yn + (g - Yn) * s) * TG; d[i + 2] = (Yn + (b - Yn) * s) * TB;
       }
+    }
+    return d;
+  }
+
+  /* ---------- Резкость: нерезкая маска по яркости ----------
+     Перепады слабее SHARP_FLOOR (шум, блоки JPEG) не трогаются, добавка у края не больше SHARP_LIMIT: без каёмок.
+     Радиус растёт с размером кадра, чтобы превью и готовое фото выглядели одинаково. */
+  function sharpen(d, W, H, amount) {
+    if (!(amount > 0)) return d;
+    const n = W * H, Y = new Float32Array(n), r = Math.max(1, Math.round(Math.max(W, H) / SHARP_SIDE));
+    for (let i = 0, j = 0; j < n; i += 4, j++) Y[j] = (.299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2]) / 255;
+    const soft = boxBlur(boxBlur(Y, W, H, r), W, H, r);
+    for (let i = 0, j = 0; j < n; i += 4, j++) {
+      const det = Y[j] - soft[j], over = Math.abs(det) - SHARP_FLOOR;
+      if (over <= 0) continue;
+      const push = amount * over, dy = (det < 0 ? -255 : 255) * push / (1 + push / SHARP_LIMIT);
+      d[i] += dy; d[i + 1] += dy; d[i + 2] += dy;
     }
     return d;
   }
@@ -619,9 +642,10 @@ const Core = (() => {
     const moving = geo && geo.strength, px = moving ? warp(d, W, H, geo) : d, { w, h } = moving ? outSize(W, H, geo.rect) : { w: W, h: H };
     if (o.clean !== false) denoise(px, w, h);
     tone(px, w, h, o);
+    sharpen(px, w, h, (o.sharp || 0) / 100 * SHARP_MAX);
     return { px, w, h, strength: geo ? geo.strength : 1, keep: geo ? geo.rect.w * geo.rect.h / (W * H) : 1 };
   }
-  return { readF35, findSegments, estimateTilt, analyze, planGeometry, outSize, warp, whiteBalance, denoise, tone, process, focalPx, uprightRotation };
+  return { readF35, findSegments, estimateTilt, analyze, planGeometry, outSize, warp, whiteBalance, denoise, tone, sharpen, process, focalPx, uprightRotation };
 })();
 </script>
 <script id="engine">
@@ -657,7 +681,7 @@ const Foto = (() => {
       const c = await open(m.file, m.key, m.f35), auto = m.auto || tiltOf(c), { img, w, h } = pixels(c.bmp, m.side);
       const before = m.kind === 'preview' ? new Uint8ClampedArray(img.data) : null;
       const r = Core.process(img.data, w, h, m.o, auto, m.adj, c.f35);
-      const info = { auto, w: r.w, h: r.h, bw: w, bh: h, strength: r.strength, keep: r.keep };
+      const info = { auto, w: r.w, h: r.h, bw: w, bh: h, full: Math.max(c.bmp.width, c.bmp.height), strength: r.strength, keep: r.keep };
       if (before) return { ...info, before, after: r.px };
       c.bmp.close(); cache = null;
       const out = canvas(r.w, r.h); out.getContext('2d').putImageData(new ImageData(r.px, r.w, r.h), 0, 0);
@@ -1220,13 +1244,14 @@ const Files = (() => {
 {
 const $ = id => document.getElementById(id);
 const PRESETS = {
-  soft: { bright: 4, shadows: 25, windows: 30, temp: 0, sat: 2, wb: 55 },
-  std: { bright: 8, shadows: 45, windows: 45, temp: 0, sat: 6, wb: 75 },
-  strong: { bright: 16, shadows: 70, windows: 60, temp: 0, sat: 12, wb: 90 },
+  soft: { bright: 4, shadows: 25, windows: 30, temp: 0, sat: 2, wb: 55, sharp: 35 },
+  std: { bright: 8, shadows: 45, windows: 45, temp: 0, sat: 6, wb: 75, sharp: 50 },
+  strong: { bright: 16, shadows: 70, windows: 60, temp: 0, sat: 12, wb: 90, sharp: 65 },
 };
 const DEFS = [
   ['bright', 'Яркость', '', -30, 40], ['shadows', 'Тёмные углы', '(высветлить)', 0, 100], ['windows', 'Окна', '(притушить пересвет)', 0, 100],
   ['temp', 'Холод ↔ тепло', '', -30, 30], ['sat', 'Насыщенность', '', -30, 40], ['wb', 'Авто-баланс белого', '', 0, 100],
+  ['sharp', 'Резкость', '(чёткость деталей)', 0, 100],
 ];
 /* id, подпись, имя файла (по-немецки, для экспозе), что убирать в ChatGPT */
 const ROOMS = [
@@ -1241,6 +1266,7 @@ const ROOMS = [
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
 const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
+const SMALL_SIDE = 1700; // короче этого по длинной стороне: фото прошло через мессенджер или это скриншот
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const IOS = Files.isIOS(navigator), DESKTOP = !IOS && !/Android/i.test(navigator.userAgent);
 const HEIC_HELP = ' На iPhone: Настройки → Камера → Форматы → «Наиболее совместимый».';
@@ -1250,15 +1276,17 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище недоступно: работаем без запоминания */ } };
 const say = t => { $('status').textContent = t; };
 
-let S = { ...PRESETS.std, straighten: true, force: 100, size: 2560, q: .9, preset: 'std', ...load('foto-s3', {}) };
+const SAVED = load('foto-s3', {});
+/* настройки, сохранённые до появления «Резкости», берут её из своего пресета */
+let S = { ...PRESETS.std, straighten: true, force: 100, size: 2560, q: .9, preset: 'std', ...(PRESETS[SAVED.preset] || {}), ...SAVED };
 let META = load('foto-meta', {});
 let items = [], cur = 0, results = new Map(), busy = false, stopAsked = false;
-const tilt = new Map(), failed = new Set(), cleaned = new Map();
+const tilt = new Map(), failed = new Set(), cleaned = new Map(), fullSide = new Map();
 const EMPTY = { rot: 0, key: 0, room: '', star: false, cover: false };
 const meta = k => ({ ...EMPTY, ...META[k] });
 const setMeta = (k, patch) => { META = { ...META, [k]: { ...meta(k), ...patch } }; store('foto-meta', META); };
 const adj = k => { const m = meta(k); return { rot: m.rot, key: m.key }; };
-const opts = () => ({ bright: S.bright, shadows: S.shadows, windows: S.windows, temp: S.temp, sat: S.sat, wb: S.wb, straighten: S.straighten, force: S.force });
+const opts = () => ({ bright: S.bright, shadows: S.shadows, windows: S.windows, temp: S.temp, sat: S.sat, wb: S.wb, sharp: S.sharp, straighten: S.straighten, force: S.force });
 const verOf = k => { const c = cleaned.get(k); return c ? c.ver : 0; };
 const sig = k => JSON.stringify([opts(), adj(k), S.size, S.q, verOf(k)]);
 /* что отправлять на обработку: очищенное ластиком фото или оригинал */
@@ -1313,7 +1341,7 @@ const schedule = () => { clearTimeout(tmr); tmr = setTimeout(preview, 90); };
 async function preview() {
   const it = curItem(), my = ++pv; if (!it) return;
   syncPhoto();
-  $('info').textContent = `Фото ${cur + 1} из ${items.length}`; $('angleInfo').textContent = '…';
+  $('info').textContent = infoText(it); $('angleInfo').textContent = '…';
   let r;
   try { r = await Foto.job({ kind: 'preview', ...source(it), side: PREVIEW_SIDE, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) }); }
   catch (e) {
@@ -1321,10 +1349,16 @@ async function preview() {
     if (my === pv) { showPhoto(false); $('angleInfo').textContent = 'Это фото не открылось.'; }
     return;
   }
-  tilt.set(it.key, r.auto);
+  tilt.set(it.key, r.auto); fullSide.set(it.key, r.full);
   if (my !== pv) return;
   paint('before', r.before, r.bw, r.bh); paint('after', r.after, r.w, r.h);
   showPhoto(true); $('angleInfo').textContent = tiltText(r);
+  $('info').textContent = infoText(it);
+}
+/* маленькое фото резкостью не спасти: подсказываем взять оригинал */
+function infoText(it) {
+  const side = fullSide.get(it.key), small = side < SMALL_SIDE ? ` · маленькое (${side} px): берите оригинал, а не копию из мессенджера` : '';
+  return `Фото ${cur + 1} из ${items.length}` + small;
 }
 function tiltText(r) {
   if (!S.straighten) return 'авто выкл.';
@@ -1391,7 +1425,7 @@ function addFiles(list) { adding = adding.then(() => addNow(list)).catch(() => s
 async function clearAll() {
   Foto.dropThumbs(); pv++; epoch++; io.disconnect();
   results.forEach(r => URL.revokeObjectURL(r.url));
-  items = []; cur = 0; results = new Map(); tilt.clear(); failed.clear(); cleaned.clear(); META = {}; store('foto-meta', META);
+  items = []; cur = 0; results = new Map(); tilt.clear(); failed.clear(); cleaned.clear(); fullSide.clear(); META = {}; store('foto-meta', META);
   $('strip').replaceChildren(); $('info').textContent = $('angleInfo').textContent = ''; say('');
   showPhoto(false); showResults(); syncPhoto();
   try { await Foto.db.clear(); } catch (e) { say('Не удалось очистить память браузера.'); }
@@ -1422,7 +1456,7 @@ async function resetEraser() {
 async function processOne(it) {
   const s = sig(it.key);
   const r = await Foto.job({ kind: 'export', ...source(it), side: S.size, q: S.q, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) });
-  tilt.set(it.key, r.auto);
+  tilt.set(it.key, r.auto); fullSide.set(it.key, r.full);
   const rec = { key: it.key, name: it.file.name, sig: s, n: items.indexOf(it), blob: r.blob, thumb: r.thumb };
   const old = results.get(it.key); if (old) URL.revokeObjectURL(old.url);
   results.set(it.key, { ...rec, url: URL.createObjectURL(r.thumb) });

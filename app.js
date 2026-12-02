@@ -2,13 +2,14 @@
 {
 const $ = id => document.getElementById(id);
 const PRESETS = {
-  soft: { bright: 4, shadows: 25, windows: 30, temp: 0, sat: 2, wb: 55 },
-  std: { bright: 8, shadows: 45, windows: 45, temp: 0, sat: 6, wb: 75 },
-  strong: { bright: 16, shadows: 70, windows: 60, temp: 0, sat: 12, wb: 90 },
+  soft: { bright: 4, shadows: 25, windows: 30, temp: 0, sat: 2, wb: 55, sharp: 35 },
+  std: { bright: 8, shadows: 45, windows: 45, temp: 0, sat: 6, wb: 75, sharp: 50 },
+  strong: { bright: 16, shadows: 70, windows: 60, temp: 0, sat: 12, wb: 90, sharp: 65 },
 };
 const DEFS = [
   ['bright', 'Яркость', '', -30, 40], ['shadows', 'Тёмные углы', '(высветлить)', 0, 100], ['windows', 'Окна', '(притушить пересвет)', 0, 100],
   ['temp', 'Холод ↔ тепло', '', -30, 30], ['sat', 'Насыщенность', '', -30, 40], ['wb', 'Авто-баланс белого', '', 0, 100],
+  ['sharp', 'Резкость', '(чёткость деталей)', 0, 100],
 ];
 /* id, подпись, имя файла (по-немецки, для экспозе), что убирать в ChatGPT */
 const ROOMS = [
@@ -23,6 +24,7 @@ const ROOMS = [
   ['balkon', 'Балкон / терраса', 'Balkon', 'laundry racks, boxes, tools, ashtrays and small clutter'],
 ];
 const ANY_CLUTTER = 'toiletries, soap and shampoo bottles, toothbrushes, sponges, towels, laundry, clothes, bags, shoes, cables and chargers, papers, toys, personal photos, dishes and small clutter';
+const SMALL_SIDE = 1700; // короче этого по длинной стороне: фото прошло через мессенджер или это скриншот
 const PREVIEW_SIDE = 1200, THUMB_SIDE = 220, DL_PAUSE = 700, CONFIRM_MS = 4000;
 const IOS = Files.isIOS(navigator), DESKTOP = !IOS && !/Android/i.test(navigator.userAgent);
 const HEIC_HELP = ' На iPhone: Настройки → Камера → Форматы → «Наиболее совместимый».';
@@ -32,15 +34,17 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище недоступно: работаем без запоминания */ } };
 const say = t => { $('status').textContent = t; };
 
-let S = { ...PRESETS.std, straighten: true, force: 100, size: 2560, q: .9, preset: 'std', ...load('foto-s3', {}) };
+const SAVED = load('foto-s3', {});
+/* настройки, сохранённые до появления «Резкости», берут её из своего пресета */
+let S = { ...PRESETS.std, straighten: true, force: 100, size: 2560, q: .9, preset: 'std', ...(PRESETS[SAVED.preset] || {}), ...SAVED };
 let META = load('foto-meta', {});
 let items = [], cur = 0, results = new Map(), busy = false, stopAsked = false;
-const tilt = new Map(), failed = new Set(), cleaned = new Map();
+const tilt = new Map(), failed = new Set(), cleaned = new Map(), fullSide = new Map();
 const EMPTY = { rot: 0, key: 0, room: '', star: false, cover: false };
 const meta = k => ({ ...EMPTY, ...META[k] });
 const setMeta = (k, patch) => { META = { ...META, [k]: { ...meta(k), ...patch } }; store('foto-meta', META); };
 const adj = k => { const m = meta(k); return { rot: m.rot, key: m.key }; };
-const opts = () => ({ bright: S.bright, shadows: S.shadows, windows: S.windows, temp: S.temp, sat: S.sat, wb: S.wb, straighten: S.straighten, force: S.force });
+const opts = () => ({ bright: S.bright, shadows: S.shadows, windows: S.windows, temp: S.temp, sat: S.sat, wb: S.wb, sharp: S.sharp, straighten: S.straighten, force: S.force });
 const verOf = k => { const c = cleaned.get(k); return c ? c.ver : 0; };
 const sig = k => JSON.stringify([opts(), adj(k), S.size, S.q, verOf(k)]);
 /* что отправлять на обработку: очищенное ластиком фото или оригинал */
@@ -95,7 +99,7 @@ const schedule = () => { clearTimeout(tmr); tmr = setTimeout(preview, 90); };
 async function preview() {
   const it = curItem(), my = ++pv; if (!it) return;
   syncPhoto();
-  $('info').textContent = `Фото ${cur + 1} из ${items.length}`; $('angleInfo').textContent = '…';
+  $('info').textContent = infoText(it); $('angleInfo').textContent = '…';
   let r;
   try { r = await Foto.job({ kind: 'preview', ...source(it), side: PREVIEW_SIDE, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) }); }
   catch (e) {
@@ -103,10 +107,16 @@ async function preview() {
     if (my === pv) { showPhoto(false); $('angleInfo').textContent = 'Это фото не открылось.'; }
     return;
   }
-  tilt.set(it.key, r.auto);
+  tilt.set(it.key, r.auto); fullSide.set(it.key, r.full);
   if (my !== pv) return;
   paint('before', r.before, r.bw, r.bh); paint('after', r.after, r.w, r.h);
   showPhoto(true); $('angleInfo').textContent = tiltText(r);
+  $('info').textContent = infoText(it);
+}
+/* маленькое фото резкостью не спасти: подсказываем взять оригинал */
+function infoText(it) {
+  const side = fullSide.get(it.key), small = side < SMALL_SIDE ? ` · маленькое (${side} px): берите оригинал, а не копию из мессенджера` : '';
+  return `Фото ${cur + 1} из ${items.length}` + small;
 }
 function tiltText(r) {
   if (!S.straighten) return 'авто выкл.';
@@ -173,7 +183,7 @@ function addFiles(list) { adding = adding.then(() => addNow(list)).catch(() => s
 async function clearAll() {
   Foto.dropThumbs(); pv++; epoch++; io.disconnect();
   results.forEach(r => URL.revokeObjectURL(r.url));
-  items = []; cur = 0; results = new Map(); tilt.clear(); failed.clear(); cleaned.clear(); META = {}; store('foto-meta', META);
+  items = []; cur = 0; results = new Map(); tilt.clear(); failed.clear(); cleaned.clear(); fullSide.clear(); META = {}; store('foto-meta', META);
   $('strip').replaceChildren(); $('info').textContent = $('angleInfo').textContent = ''; say('');
   showPhoto(false); showResults(); syncPhoto();
   try { await Foto.db.clear(); } catch (e) { say('Не удалось очистить память браузера.'); }
@@ -204,7 +214,7 @@ async function resetEraser() {
 async function processOne(it) {
   const s = sig(it.key);
   const r = await Foto.job({ kind: 'export', ...source(it), side: S.size, q: S.q, o: opts(), adj: adj(it.key), auto: tilt.get(it.key) });
-  tilt.set(it.key, r.auto);
+  tilt.set(it.key, r.auto); fullSide.set(it.key, r.full);
   const rec = { key: it.key, name: it.file.name, sig: s, n: items.indexOf(it), blob: r.blob, thumb: r.thumb };
   const old = results.get(it.key); if (old) URL.revokeObjectURL(old.url);
   results.set(it.key, { ...rec, url: URL.createObjectURL(r.thumb) });

@@ -126,3 +126,72 @@ test('почти белое становится белым, цветное ос
   Core.tone(d, W, H, STD);
   const e = d.length - 400; assert.ok(Math.abs(d[4000] - d[4002]) < 6, `${d[4000]} ${d[4002]}`); assert.ok(d[e + 2] - d[e] > 110, `${d[e]} ${d[e + 2]}`);
 });
+
+/* белая комната: яркие нейтральные стены и пол темнее */
+function whiteRoom() {
+  const d = new Uint8ClampedArray(W * H * 4).fill(255);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = y < 340 ? 190 : 95; }
+  return d;
+}
+const warmth = (d, y) => { const i = (y * W + 320) * 4; return d[i] / d[i + 2]; };
+test('«Холод ↔ тепло» красит и белые стены, а не только тёмный пол', () => {
+  const warm = Core.tone(whiteRoom(), W, H, { ...STD, temp: 30 }), cold = Core.tone(whiteRoom(), W, H, { ...STD, temp: -30 });
+  assert.ok(warmth(warm, 100) > 1.2, `стена тепло ${warmth(warm, 100)}`);
+  assert.ok(warmth(cold, 100) < .84, `стена холод ${warmth(cold, 100)}`);
+  assert.ok(Math.abs(warmth(warm, 100) / warmth(warm, 420) - 1) < .12, `стена ${warmth(warm, 100)} пол ${warmth(warm, 420)}`);
+});
+test('малый сдвиг «Холод ↔ тепло» не гасится доводкой белого', () => {
+  const d = Core.tone(whiteRoom(), W, H, { ...STD, temp: 8 });
+  assert.ok(warmth(d, 100) > 1.05, String(warmth(d, 100)));
+});
+
+const stripes = (lo, hi, noise = 0, seed = 3) => {
+  const rnd = rng(seed), d = new Uint8ClampedArray(W * H * 4).fill(255);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = clamp01((x % 160 - 78) / 4), v = lo + (hi - lo) * t + (rnd() - .5) * noise, i = (y * W + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  return d;
+};
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const rowStats = (d, x0, x1) => {
+  let s = 0, q = 0, n = 0, lo = 255, hi = 0, step = 0;
+  for (let y = 40; y < 440; y += 7) for (let x = x0; x < x1; x++) {
+    const v = d[(y * W + x) * 4]; s += v; q += v * v; n++; lo = Math.min(lo, v); hi = Math.max(hi, v);
+    step = Math.max(step, Math.abs(v - d[(y * W + x + 1) * 4]));
+  }
+  return { sd: Math.sqrt(q / n - (s / n) ** 2), lo, hi, step };
+};
+const FLAT = { ...STD, straighten: false, clean: false }, LEVEL = { roll: 0, pitch: 0 };
+test('резкость: размытый край становится круче', () => {
+  const d = stripes(100, 160), before = rowStats(d, 60, 100).step;
+  Core.sharpen(d, W, H, 1.5);
+  assert.ok(rowStats(d, 60, 100).step > before * 1.1, `${before} → ${rowStats(d, 60, 100).step}`);
+});
+test('резкость: заметный шум ровной стены почти не усиливается', () => {
+  const d = stripes(150, 150, 12), before = rowStats(d, 10, 60).sd;
+  Core.sharpen(d, W, H, 1.5);
+  assert.ok(before > 3 && rowStats(d, 10, 60).sd < before * 1.15, `${before} → ${rowStats(d, 10, 60).sd}`);
+});
+test('резкость на максимуме: у контрастного края нет заметной каёмки', () => {
+  const d = stripes(40, 220);
+  Core.sharpen(d, W, H, 3);
+  const s = rowStats(d, 40, 120);
+  assert.ok(s.lo >= 40 - 14 && s.hi <= 220 + 14, `${s.lo}..${s.hi}`);
+});
+test('резкость из настроек доходит до готового фото, а при 0 его не трогает', () => {
+  const plain = Core.tone(stripes(100, 160, 6), W, H, FLAT);
+  const off = Core.process(stripes(100, 160, 6), W, H, { ...FLAT, sharp: 0 }, LEVEL, null, 26).px;
+  const on = Core.process(stripes(100, 160, 6), W, H, { ...FLAT, sharp: 50 }, LEVEL, null, 26).px;
+  const max = Core.process(stripes(100, 160, 6), W, H, { ...FLAT, sharp: 100 }, LEVEL, null, 26).px;
+  const steps = [off, on, max].map(d => rowStats(stripes(100, 160), 60, 100) && rowStats(d, 60, 100).step);
+  assert.deepEqual(off, plain);
+  assert.ok(steps[0] < steps[1] && steps[1] < steps[2], steps.join());
+  assert.ok(steps[2] < steps[0] * 2, steps.join());
+});
+test('резкость: радиус растёт с размером кадра', () => {
+  const edge = (w, h, blur) => { const d = new Uint8ClampedArray(w * h * 4).fill(255); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 100 + 60 * clamp01((x - w / 2) / blur + .5), i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; } return d; };
+  const reach = (w, h, blur) => { const a = edge(w, h, blur), b = Core.sharpen(edge(w, h, blur), w, h, 2); let n = 0; for (let x = 0; x < w; x++) if (a[(8 * w + x) * 4] !== b[(8 * w + x) * 4]) n++; return n; };
+  const small = reach(1200, 16, 1), big = reach(2400, 16, 1);
+  assert.ok(small > 0 && big > small * 1.4, `${small} → ${big}`);
+});

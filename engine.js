@@ -30,7 +30,7 @@ const Foto = (() => {
       const c = await open(m.file, m.key, m.f35), auto = m.auto || tiltOf(c), { img, w, h } = pixels(c.bmp, m.side);
       const before = m.kind === 'preview' ? new Uint8ClampedArray(img.data) : null;
       const r = Core.process(img.data, w, h, m.o, auto, m.adj, c.f35);
-      const info = { auto, w: r.w, h: r.h, bw: w, bh: h, strength: r.strength, keep: r.keep };
+      const info = { auto, w: r.w, h: r.h, bw: w, bh: h, full: Math.max(c.bmp.width, c.bmp.height), strength: r.strength, keep: r.keep };
       if (before) return { ...info, before, after: r.px };
       c.bmp.close(); cache = null;
       const out = canvas(r.w, r.h); out.getContext('2d').putImageData(new ImageData(r.px, r.w, r.h), 0, 0);
